@@ -1,0 +1,219 @@
+{
+  "generated_at": "2026-12-12T18:08:00+07:00",
+  "records": [
+    {
+      "instance_id": "29787155",
+      "process_key": "PR03_PengadaanMaterial",
+      "process_name": "PR-03 Pengadaan Material",
+      "status": "Completed",
+      "requester": "Hilarius Perdana Arya Kusuma",
+      "started_at": "12 Dec 17:57",
+      "completed_at": "12 Dec 17:58",
+      "variables": {
+        "project_id": "PRJ-20261212-0001",
+        "pr_id": "PR-20261212-7155",
+        "po_id": "PO-20261212-7155",
+        "sj_id": "SJ-20261212-7155",
+        "provider": "Dummy Provider 1",
+        "vendor": "Dummy Vendor 1",
+        "wilayahProject": "Region Denpasar",
+        "penyediaInnanda": "Ya",
+        "penyediaProvider": "Tidak",
+        "stokTersedia": "Ya",
+        "dokumen_terbit": "PR_PR-20261212-7155.docx, PO_PO-20261212-7155.docx",
+        "dokumenBOQ": {
+          "g": ["Lokasi 1", "Lokasi 2", "Lokasi 3"],
+          "r": [
+            {"d": "MAT-DUMMY-01", "u": "Kabel FO ADSS 24 Core Dummy", "s": "Meter", "_g0": 1500, "_g1": 1000, "_g2": 500, "_gt": 3000},
+            {"d": "MAT-DUMMY-02", "u": "Tiang Besi 7m Dummy", "s": "Batang", "_g0": 20, "_g1": 15, "_g2": 10, "_gt": 45},
+            {"d": "MAT-DUMMY-03", "u": "OTB 24 Core Dummy", "s": "Unit", "_g0": 4, "_g1": 3, "_g2": 2, "_gt": 9}
+          ]
+        }
+      }
+    },
+    {
+      "instance_id": "29723806",
+      "process_key": "PR03_PengadaanMaterial",
+      "process_name": "PR-03 Pengadaan Material",
+      "status": "Completed",
+      "requester": "Hilarius Perdana Arya Kusuma",
+      "started_at": "12 Dec 16:16",
+      "completed_at": "12 Dec 16:17",
+      "variables": {
+        "project_id": "PRJ-20261212-0002",
+        "pr_id": "PR-20261212-3806",
+        "po_id": "PO-20261212-3806",
+        "sj_id": "SJ-20261212-3806",
+        "provider": "Dummy Provider 2",
+        "vendor": "Dummy Vendor 2",
+        "wilayahProject": "Region Surabaya",
+        "penyediaInnanda": "Ya",
+        "stokTersedia": "Tidak",
+        "stokAreaLainTersedia": "Tidak",
+        "keputusanDirektur": "APPROVED",
+        "dokumen_terbit": "PR_PR-20261212-3806.docx, PO_PO-20261212-3806.docx",
+        "dokumenBOQ": {
+          "g": ["Cluster A", "Cluster B", "Cluster C"],
+          "r": [
+            {"d": "MAT-DUMMY-01", "u": "Kabel FO ADSS 24 Core Dummy", "s": "Meter", "_g0": 2200, "_g1": 1800, "_g2": 900, "_gt": 4900},
+            {"d": "MAT-DUMMY-04", "u": "Closure 24 Core Dummy", "s": "Pcs", "_g0": 12, "_g1": 10, "_g2": 8, "_gt": 30}
+          ]
+        }
+      }
+    },
+    {
+      "instance_id": "29724175",
+      "process_key": "PR06_OpnameProject",
+      "process_name": "PR-06 Opname Project",
+      "status": "Completed",
+      "requester": "Hilarius Perdana Arya Kusuma",
+      "started_at": "12 Dec 16:16",
+      "completed_at": "12 Dec 16:43",
+      "variables": {
+        "project_id": "PRJ-20261212-0001",
+        "opname_id": "OPN-20261212-4175",
+        "provider": "Dummy Provider 1",
+        "gudang": "Dummy Gudang Region 1",
+        "adaSelisih": "Tidak",
+        "dokumen_terbit": "BA_OPNAME_OPN-20261212-4175.pdf",
+        "tabelOpnameProject": {
+          "r": [
+            {"m": "Kabel FO ADSS 24 Core Dummy", "u": "Meter", "g": "Dummy Gudang Region 1", "sj": 1500, "op": 1500, "sl": 0, "st": "Sesuai", "k": "Terpasang lengkap sesuai BoQ"},
+            {"m": "Tiang Besi 7m Dummy", "u": "Batang", "g": "Dummy Gudang Region 1", "sj": 20, "op": 20, "sl": 0, "st": "Sesuai", "k": "Terpasang di cluster 1"},
+            {"m": "OTB 24 Core Dummy", "u": "Unit", "g": "Dummy Gudang Region 1", "sj": 4, "op": 4, "sl": 0, "st": "Sesuai", "k": "Sudah lulus uji OTDR"}
+          ]
+        }
+      }
+    },
+    {
+      "instance_id": "29724729",
+      "process_key": "PR10_OpnameMaterialGudang",
+      "process_name": "PR-10 Opname Material Gudang",
+      "status": "Completed",
+      "requester": "Hilarius Perdana Arya Kusuma",
+      "started_at": "12 Dec 16:17",
+      "completed_at": "12 Dec 16:18",
+      "variables": {
+        "opname_gudang_id": "OPG-20261212-4729",
+        "gudang": "Dummy Gudang Region 3",
+        "adaSelisih": "Ya",
+        "selisihValid": "Ya",
+        "dokumen_terbit": "BA_OPNAME_GUDANG_OPG-20261212-4729.pdf",
+        "tabelOpnameGudang": {
+          "r": [
+            {"m": "Kabel FO ADSS 24 Core Dummy", "u": "Meter", "g": "Dummy Gudang Region 3", "sj": 2000, "op": 1950, "sl": 50, "st": "Tidak Sesuai", "k": "Sisa potongan 50m sudah dijustifikasi"},
+            {"m": "Closure 24 Core Dummy", "u": "Pcs", "g": "Dummy Gudang Region 3", "sj": 15, "op": 15, "sl": 0, "st": "Sesuai", "k": "Stok fisik sesuai kartu gudang"}
+          ]
+        }
+      }
+    },
+    {
+      "instance_id": "29726478",
+      "process_key": "PR09_ProsesInvoice",
+      "process_name": "PR-09 Proses Invoice",
+      "status": "Completed",
+      "requester": "Hilarius Perdana Arya Kusuma",
+      "started_at": "12 Dec 16:21",
+      "completed_at": "12 Dec 16:22",
+      "variables": {
+        "project_id": "PRJ-20261212-0001",
+        "spk_id": "SPK-20261212-0001",
+        "no_invoice": "001/IIN-KWT/XII/2026",
+        "provider": "Dummy Provider 2",
+        "nominalPenagihan": 120750000,
+        "dokumen_terbit": "INVOICE_001_IIN-KWT_XII_2026.docx"
+      }
+    },
+    {
+      "instance_id": "29787160",
+      "process_key": "PR07_ProsesRAB",
+      "process_name": "PR-07 Proses RAB",
+      "status": "Active",
+      "requester": "Hilarius Perdana Arya Kusuma",
+      "started_at": "12 Dec 17:58",
+      "current_step": "Review Keputusan RAB",
+      "variables": {
+        "project_id": "PRJ-20261212-0003",
+        "rab_id": "RAB-20261212-7160",
+        "provider": "Dummy Provider 1",
+        "keputusanDirektur": "APPROVE",
+        "tabelRAB": {
+          "r": [
+            {"item": "Pengadaan Kabel FO 24 Core Dummy", "satuan": "Meter", "qty": 3000, "harga": 12500, "subtotal": 37500000, "ket": "Material utama"},
+            {"item": "Tiang Besi 7m & Aksesoris Dummy", "satuan": "Batang", "qty": 45, "harga": 850000, "subtotal": 38250000, "ket": "Material tiang"},
+            {"item": "Jasa Tarik Kabel & Instalasi FTTH", "satuan": "Ls", "qty": 1, "harga": 45000000, "subtotal": 45000000, "ket": "Tenaga kerja lapangan"}
+          ]
+        }
+      }
+    },
+    {
+      "instance_id": "29771011",
+      "process_key": "PR11_PermohonanPembayaran",
+      "process_name": "PR-11 Permohonan Pembayaran",
+      "status": "Completed",
+      "requester": "Hilarius Perdana Arya Kusuma",
+      "started_at": "12 Dec 16:48",
+      "completed_at": "12 Dec 16:49",
+      "variables": {
+        "payment_id": "PAY-20261212-1011",
+        "jenisPermohonan": "Reimbursement",
+        "provider": "Dummy Provider 1",
+        "keperluanPembayaran": "Reimbursement Biaya Perjalanan & Operasional Denpasar #1",
+        "nominalPermohonan": 1250000,
+        "dokumen_terbit": "VOUCHER_PAY-20261212-1011.pdf"
+      }
+    },
+    {
+      "instance_id": "29771022",
+      "process_key": "PR11_PermohonanPembayaran",
+      "process_name": "PR-11 Permohonan Pembayaran",
+      "status": "Completed",
+      "requester": "Hilarius Perdana Arya Kusuma",
+      "started_at": "12 Dec 16:49",
+      "completed_at": "12 Dec 16:50",
+      "variables": {
+        "payment_id": "PAY-20261212-1022",
+        "jenisPermohonan": "Uang Muka/Kasbon",
+        "provider": "Dummy Provider 2",
+        "keperluanPembayaran": "Kasbon Operasional Lapangan Bandung #1 (LPJ Selesai)",
+        "nominalPermohonan": 5500000,
+        "dokumen_terbit": "LPJ_KASBON_Bandung_1.pdf"
+      }
+    },
+    {
+      "instance_id": "29771033",
+      "process_key": "PR11_PermohonanPembayaran",
+      "process_name": "PR-11 Permohonan Pembayaran",
+      "status": "Completed",
+      "requester": "Hilarius Perdana Arya Kusuma",
+      "started_at": "12 Dec 16:50",
+      "completed_at": "12 Dec 16:51",
+      "variables": {
+        "payment_id": "PAY-20261212-1033",
+        "jenisPermohonan": "Donasi/Kompensasi",
+        "provider": "Dummy Provider 3",
+        "keperluanPembayaran": "Kompensasi Perizinan Kawasan Yogyakarta #1 (Bukti Sosialisasi Selesai)",
+        "nominalPermohonan": 8000000,
+        "dokumen_terbit": "BUKTI_SOSIALISASI_1.pdf"
+      }
+    },
+    {
+      "instance_id": "29771044",
+      "process_key": "PR05_PembayaranInvoicePengadaan",
+      "process_name": "PR-05 Pembayaran Invoice Pengadaan",
+      "status": "Completed",
+      "requester": "Hilarius Perdana Arya Kusuma",
+      "started_at": "12 Dec 16:47",
+      "completed_at": "12 Dec 16:48",
+      "variables": {
+        "payment_po_id": "PPO-20261212-1044",
+        "po_id": "PO-20261212-3806",
+        "vendor": "Dummy Vendor 1",
+        "metodePembayaran": "Giro",
+        "nominalInvoice": 95000000,
+        "keputusanDirektur": "APPROVE",
+        "dokumen_terbit": "VOUCHER_PO_PPO-20261212-1044.pdf"
+      }
+    }
+  ]
+}
