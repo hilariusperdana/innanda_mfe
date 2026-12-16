@@ -1,15 +1,15 @@
 {
   "name": "innanda-mfe",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
   "description": "AlurKerja v2 MFE + External Page components PT Innanda Indah (Module Federation)",
   "scripts": {
-    "build": "webpack --mode production && node scripts/postbuild.mjs",
-    "dev": "webpack serve --mode development --port 3099"
+    "dev": "webpack serve --mode development",
+    "build": "webpack --mode production && node scripts/rilis.mjs",
+    "periksa": "tsc --noEmit && node --test \"uji/*.test.mjs\"",
+    "template": "node scripts/buat-template.mjs"
   },
   "dependencies": {
-    "jspdf": "^4.2.1",
-    "jspdf-autotable": "^5.0.9",
     "pizzip": "^3.3.0",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",

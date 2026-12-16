@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import * as XLSX from "xlsx";
-import { AlurkerjaMfeInputProps, CompactOpnameRow } from "../shared/types/alurkerja";
+import type { AlurkerjaMfeInputProps, CompactOpnameRow } from "../shared/types/alurkerja";
+import { parseNumber } from "../shared/angka";
+import { HURUF, kotakPesan, lencana, tombol, WARNA } from "../shared/tema";
 
 const UNIT_OPTIONS = ["Meter", "Batang", "Pcs", "Roll", "Unit", "Set", "Box", "Lot", "Lainnya"];
 const CHUNK_SIZE = 3600;
@@ -94,16 +96,6 @@ function normalizeHeader(h: string): string {
     .replace(/[^a-z0-9]/g, "");
 }
 
-function parseNumber(val: any): number {
-  if (typeof val === "number" && !Number.isNaN(val)) return val;
-  if (typeof val === "string") {
-    const cleaned = val.replace(/\s+/g, "").replace(/,/g, ".");
-    const num = parseFloat(cleaned);
-    return Number.isNaN(num) ? 0 : num;
-  }
-  return 0;
-}
-
 function mapExcelRow(rowObj: Record<string, any>): CompactOpnameRow | null {
   const entries = Object.entries(rowObj).map(([k, v]) => [normalizeHeader(k), v] as const);
   const findVal = (patterns: string[]): any => {
@@ -180,7 +172,7 @@ export default function OpnameTableField(input: AlurkerjaMfeInputProps) {
   }, [fieldName]);
 
   const [rows, setRows] = useState<CompactOpnameRow[]>(initialRows);
-  const [uploadInfo, setUploadInfo] = useState<{ type: "success" | "error"; text: string } | null>(null);
+  const [uploadInfo, setUploadInfo] = useState<{ type: "ok" | "galat"; text: string } | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const summary = useMemo(() => {
@@ -217,7 +209,7 @@ export default function OpnameTableField(input: AlurkerjaMfeInputProps) {
   const validationError = useMemo(() => {
     if (isReadOnly) return null;
     if (summary.chunks.length > MAX_CHUNKS) {
-      return `Ukuran data melebihi kapasitas maksimum (${summary.charCount} karakter / ${MAX_CHUNKS} chunk). Kurangi keterangan atau pecah opname parsial.`;
+      return "Isi tabel melebihi kapasitas. Kurangi baris atau persingkat keterangan.";
     }
     if (isRequired) {
       if (rows.length === 0) return "Minimal 1 baris material opname wajib diisi atau di-import dari Excel.";
@@ -274,7 +266,7 @@ export default function OpnameTableField(input: AlurkerjaMfeInputProps) {
       const workbook = XLSX.read(buffer, { type: "array" });
       const firstSheetName = workbook.SheetNames[0];
       if (!firstSheetName) {
-        setUploadInfo({ type: "error", text: "File Excel tidak memiliki sheet yang dapat dibaca." });
+        setUploadInfo({ type: "galat", text: "File Excel tidak memiliki sheet yang dapat dibaca." });
         return;
       }
 
@@ -284,7 +276,7 @@ export default function OpnameTableField(input: AlurkerjaMfeInputProps) {
 
       if (parsedRows.length === 0) {
         setUploadInfo({
-          type: "error",
+          type: "galat",
           text: `Tidak ditemukan baris material valid pada sheet "${firstSheetName}". Pastikan header kolom sesuai template (Nama Material, Satuan, Lokasi Gudang, Aktual Surat Jalan, Opname Terpakai, Keterangan).`,
         });
         return;
@@ -292,13 +284,13 @@ export default function OpnameTableField(input: AlurkerjaMfeInputProps) {
 
       setRows(parsedRows);
       setUploadInfo({
-        type: "success",
-        text: `Berhasil membaca ${parsedRows.length} baris material dari "${file.name}" (sheet: ${firstSheetName}). Silakan cek preview tabel di bawah sebelum submit.`,
+        type: "ok",
+        text: `${parsedRows.length} baris material terbaca dari "${file.name}" (sheet ${firstSheetName}). Periksa isinya sebelum mengirim.`,
       });
     } catch (err: any) {
       setUploadInfo({
-        type: "error",
-        text: `Gagal membaca file Excel: ${err?.message || "Format file tidak didukung."}`,
+        type: "galat",
+        text: `Excel gagal dibaca: ${err?.message || "format tidak dikenali."}`,
       });
     } finally {
       if (fileInputRef.current) fileInputRef.current.value = "";
@@ -375,147 +367,60 @@ export default function OpnameTableField(input: AlurkerjaMfeInputProps) {
   const cellInputStyle: React.CSSProperties = {
     width: "100%",
     boxSizing: "border-box",
-    padding: "6px 8px",
+    height: 30,
+    padding: "0 8px",
     fontSize: 12,
-    border: "1px solid #cbd5e1",
-    borderRadius: 6,
-    background: isReadOnly ? "#f8fafc" : "#ffffff",
-    color: "#0f172a",
-    outline: "none",
+    fontFamily: "inherit",
+    border: `1px solid ${WARNA.garis}`,
+    borderRadius: 7,
+    background: WARNA.kartu,
+    color: WARNA.teks,
   };
-
   const thStyle: React.CSSProperties = {
-    padding: "8px 10px",
+    padding: "7px 8px",
     textAlign: "left",
     fontSize: 11,
     fontWeight: 600,
-    color: "#334155",
-    background: "#f1f5f9",
-    borderBottom: "1px solid #cbd5e1",
+    color: WARNA.teks,
+    background: WARNA.halus,
+    border: `1px solid ${WARNA.garis}`,
     whiteSpace: "nowrap",
   };
-
-  const tdStyle: React.CSSProperties = {
-    padding: "6px 8px",
-    borderBottom: "1px solid #e2e8f0",
-    verticalAlign: "middle",
-    fontSize: 12,
-    color: "#0f172a",
-  };
+  const tdStyle: React.CSSProperties = { padding: "5px 7px", border: `1px solid ${WARNA.garis}`, verticalAlign: "middle", fontSize: 12, color: WARNA.teks };
+  const totalStyle: React.CSSProperties = { ...tdStyle, background: WARNA.utamaLembut, color: WARNA.utama, fontWeight: 700, textAlign: "right", fontVariantNumeric: "tabular-nums" };
+  const kakiStyle: React.CSSProperties = { ...tdStyle, borderTop: `2px solid ${WARNA.garis}`, fontWeight: 700, fontVariantNumeric: "tabular-nums" };
+  const angkaSelisih = (n: number) => (n > 0 ? `+${n.toLocaleString("id-ID")}` : n.toLocaleString("id-ID"));
+  const pemakaian = Math.round((summary.charCount / (MAX_CHUNKS * CHUNK_SIZE)) * 100);
 
   return (
     <div
-      style={{
-        width: "100%",
-        background: "#ffffff",
-        border: "1px solid #e2e8f0",
-        borderRadius: 10,
-        padding: 14,
-        boxSizing: "border-box",
-        fontFamily: "Inter, system-ui, -apple-system, sans-serif",
-      }}
+      className="inn-mfe"
+      style={{ width: "100%", maxWidth: "100%", minWidth: 0, overflow: "hidden", background: WARNA.kartu, color: WARNA.teks, border: `1px solid ${WARNA.garis}`, borderRadius: 12, padding: 14, boxSizing: "border-box", fontFamily: HURUF }}
     >
-      {/* Header & Action Toolbar */}
-      <div
-        style={{
-          display: "flex",
-          flexWrap: "wrap",
-          justifyContent: "space-between",
-          alignItems: "center",
-          gap: 10,
-          marginBottom: 10,
-        }}
-      >
+      <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 10, marginBottom: 10 }}>
         <div>
-          <div style={{ fontSize: 14, fontWeight: 600, color: "#0f172a" }}>
+          <div style={{ fontSize: 14, fontWeight: 600 }}>
             {labelText}
-            {isRequired && !isReadOnly ? <span style={{ color: "#dc2626", marginLeft: 4 }}>*</span> : null}
+            {isRequired && !isReadOnly ? <span style={{ color: WARNA.merah, marginLeft: 4 }}>*</span> : null}
           </div>
-          <div style={{ fontSize: 11, color: "#64748b", marginTop: 2 }}>
-            Rumus otomatis: <strong>Selisih = Aktual Surat Jalan − Opname Terpakai</strong> (0 = Sesuai). Upload Excel langsung menampilkan preview tabel di sini.
+          <div style={{ fontSize: 12, color: WARNA.redup, marginTop: 2 }}>
+            Selisih = Aktual Surat Jalan − Opname Terpakai. Selisih 0 berarti Sesuai.
           </div>
         </div>
 
         {!isReadOnly && (
           <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept=".xlsx,.xls,.csv"
-              onChange={handleExcelUpload}
-              style={{ display: "none" }}
-            />
-            <button
-              type="button"
-              onClick={handleDownloadTemplate}
-              style={{
-                padding: "6px 10px",
-                fontSize: 12,
-                fontWeight: 500,
-                color: "#334155",
-                background: "#f8fafc",
-                border: "1px solid #cbd5e1",
-                borderRadius: 6,
-                cursor: "pointer",
-              }}
-            >
-              Download Template (.xlsx)
-            </button>
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              style={{
-                padding: "6px 12px",
-                fontSize: 12,
-                fontWeight: 600,
-                color: "#ffffff",
-                background: "#059669",
-                border: "none",
-                borderRadius: 6,
-                cursor: "pointer",
-              }}
-            >
-              Upload Excel (.xlsx / .csv)
-            </button>
-            <button
-              type="button"
-              onClick={addRow}
-              style={{
-                padding: "6px 12px",
-                fontSize: 12,
-                fontWeight: 600,
-                color: "#ffffff",
-                background: "#2563eb",
-                border: "none",
-                borderRadius: 6,
-                cursor: "pointer",
-              }}
-            >
-              + Tambah Baris
-            </button>
+            <input ref={fileInputRef} type="file" accept=".xlsx,.xls,.csv" onChange={handleExcelUpload} style={{ display: "none" }} />
+            <button type="button" onClick={handleDownloadTemplate} style={tombol("biasa")}>Unduh Template Excel</button>
+            <button type="button" onClick={() => fileInputRef.current?.click()} style={tombol("lembut")}>Unggah Excel</button>
+            <button type="button" onClick={addRow} style={tombol("utama")}>+ Tambah Baris</button>
           </div>
         )}
       </div>
 
-      {/* Excel Upload Status Banner */}
-      {uploadInfo && (
-        <div
-          style={{
-            marginBottom: 10,
-            padding: "8px 10px",
-            borderRadius: 6,
-            fontSize: 12,
-            background: uploadInfo.type === "success" ? "#ecfdf5" : "#fef2f2",
-            border: `1px solid ${uploadInfo.type === "success" ? "#a7f3d0" : "#fecaca"}`,
-            color: uploadInfo.type === "success" ? "#065f46" : "#b91c1c",
-          }}
-        >
-          {uploadInfo.text}
-        </div>
-      )}
+      {uploadInfo && <div role="status" style={{ ...kotakPesan(uploadInfo.type), marginBottom: 10 }}>{uploadInfo.text}</div>}
 
-      {/* Responsive Table */}
-      <div style={{ width: "100%", overflowX: "auto", border: "1px solid #e2e8f0", borderRadius: 8 }}>
+      <div style={{ width: "100%", overflowX: "auto", border: `1px solid ${WARNA.garis}`, borderRadius: 10 }}>
         <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 920 }}>
           <thead>
             <tr>
@@ -534,23 +439,24 @@ export default function OpnameTableField(input: AlurkerjaMfeInputProps) {
           <tbody>
             {rows.length === 0 ? (
               <tr>
-                <td colSpan={isReadOnly ? 9 : 10} style={{ ...tdStyle, textAlign: "center", color: "#64748b", padding: 16 }}>
-                  Belum ada data material opname. Klik &ldquo;Upload Excel&rdquo; atau &ldquo;+ Tambah Baris&rdquo;.
+                <td colSpan={isReadOnly ? 9 : 10} style={{ ...tdStyle, textAlign: "center", color: WARNA.redup, padding: 16 }}>
+                  {isReadOnly ? "Belum ada data material opname." : "Belum ada data material opname. Pilih “Unggah Excel” atau “+ Tambah Baris”."}
                 </td>
               </tr>
             ) : (
               rows.map((row, idx) => {
                 const isMatch = row.sl === 0;
-                const selisihColor = isMatch ? "#15803d" : row.sl > 0 ? "#b45309" : "#b91c1c";
+                const selisihColor = isMatch ? WARNA.hijau : row.sl > 0 ? WARNA.kuning : WARNA.merah;
                 return (
-                  <tr key={idx} style={{ background: idx % 2 === 0 ? "#ffffff" : "#f8fafc" }}>
-                    <td style={{ ...tdStyle, textAlign: "center", color: "#64748b", fontWeight: 500 }}>{idx + 1}</td>
+                  <tr key={idx}>
+                    <td style={{ ...tdStyle, textAlign: "center", color: WARNA.redup }}>{idx + 1}</td>
                     <td style={tdStyle}>
                       {isReadOnly ? (
                         <span style={{ fontWeight: 500 }}>{row.m || "-"}</span>
                       ) : (
                         <input
                           type="text"
+                          aria-label={`Nama material, baris ${idx + 1}`}
                           value={row.m}
                           placeholder="Contoh: Kabel FO ADSS 24 Core"
                           onChange={(e) => updateRow(idx, { m: e.target.value })}
@@ -562,15 +468,12 @@ export default function OpnameTableField(input: AlurkerjaMfeInputProps) {
                       {isReadOnly ? (
                         <span>{row.u || "-"}</span>
                       ) : (
-                        <select
-                          value={UNIT_OPTIONS.includes(row.u) ? row.u : "Lainnya"}
-                          onChange={(e) => updateRow(idx, { u: e.target.value })}
-                          style={cellInputStyle}
-                        >
+                        // Satuan di luar daftar (mis. dari Excel) tetap tampil apa adanya, tidak diganti "Lainnya".
+                        <select aria-label={`Satuan, baris ${idx + 1}`} value={row.u} onChange={(e) => updateRow(idx, { u: e.target.value })} style={{ ...cellInputStyle, minWidth: 92 }}>
+                          {!row.u && <option value="">Pilih…</option>}
+                          {row.u && !UNIT_OPTIONS.includes(row.u) && <option value={row.u}>{row.u}</option>}
                           {UNIT_OPTIONS.map((opt) => (
-                            <option key={opt} value={opt}>
-                              {opt}
-                            </option>
+                            <option key={opt} value={opt}>{opt}</option>
                           ))}
                         </select>
                       )}
@@ -581,6 +484,7 @@ export default function OpnameTableField(input: AlurkerjaMfeInputProps) {
                       ) : (
                         <input
                           type="text"
+                          aria-label={`Lokasi gudang, baris ${idx + 1}`}
                           value={row.g}
                           placeholder="Kubutambahan / Denpasar"
                           onChange={(e) => updateRow(idx, { g: e.target.value })}
@@ -588,7 +492,7 @@ export default function OpnameTableField(input: AlurkerjaMfeInputProps) {
                         />
                       )}
                     </td>
-                    <td style={{ ...tdStyle, textAlign: "right" }}>
+                    <td style={{ ...tdStyle, textAlign: "right", fontVariantNumeric: "tabular-nums" }}>
                       {isReadOnly ? (
                         <span>{row.sj.toLocaleString("id-ID")}</span>
                       ) : (
@@ -596,13 +500,15 @@ export default function OpnameTableField(input: AlurkerjaMfeInputProps) {
                           type="number"
                           min={0}
                           step="any"
-                          value={row.sj}
+                          aria-label={`Aktual surat jalan, baris ${idx + 1}`}
+                          value={row.sj === 0 ? "" : row.sj}
+                          placeholder="0"
                           onChange={(e) => updateRow(idx, { sj: parseFloat(e.target.value) || 0 })}
                           style={{ ...cellInputStyle, textAlign: "right" }}
                         />
                       )}
                     </td>
-                    <td style={{ ...tdStyle, textAlign: "right" }}>
+                    <td style={{ ...tdStyle, textAlign: "right", fontVariantNumeric: "tabular-nums" }}>
                       {isReadOnly ? (
                         <span>{row.op.toLocaleString("id-ID")}</span>
                       ) : (
@@ -610,30 +516,17 @@ export default function OpnameTableField(input: AlurkerjaMfeInputProps) {
                           type="number"
                           min={0}
                           step="any"
-                          value={row.op}
+                          aria-label={`Opname terpakai, baris ${idx + 1}`}
+                          value={row.op === 0 ? "" : row.op}
+                          placeholder="0"
                           onChange={(e) => updateRow(idx, { op: parseFloat(e.target.value) || 0 })}
                           style={{ ...cellInputStyle, textAlign: "right" }}
                         />
                       )}
                     </td>
-                    <td style={{ ...tdStyle, textAlign: "right", fontWeight: 700, color: selisihColor }}>
-                      {row.sl > 0 ? `+${row.sl.toLocaleString("id-ID")}` : row.sl.toLocaleString("id-ID")}
-                    </td>
+                    <td style={{ ...tdStyle, textAlign: "right", fontWeight: 700, color: selisihColor, fontVariantNumeric: "tabular-nums" }}>{angkaSelisih(row.sl)}</td>
                     <td style={{ ...tdStyle, textAlign: "center" }}>
-                      <span
-                        style={{
-                          display: "inline-block",
-                          padding: "3px 8px",
-                          borderRadius: 999,
-                          fontSize: 11,
-                          fontWeight: 600,
-                          background: isMatch ? "#dcfce7" : "#fef3c7",
-                          color: isMatch ? "#166534" : "#92400e",
-                          whiteSpace: "nowrap",
-                        }}
-                      >
-                        {row.st}
-                      </span>
+                      <span style={lencana(isMatch ? "ok" : "peringatan")}>{row.st}</span>
                     </td>
                     <td style={tdStyle}>
                       {isReadOnly ? (
@@ -641,6 +534,7 @@ export default function OpnameTableField(input: AlurkerjaMfeInputProps) {
                       ) : (
                         <input
                           type="text"
+                          aria-label={`Keterangan, baris ${idx + 1}`}
                           value={row.k}
                           placeholder="Catatan substitusi / selisih..."
                           onChange={(e) => updateRow(idx, { k: e.target.value })}
@@ -650,20 +544,7 @@ export default function OpnameTableField(input: AlurkerjaMfeInputProps) {
                     </td>
                     {!isReadOnly && (
                       <td style={{ ...tdStyle, textAlign: "center" }}>
-                        <button
-                          type="button"
-                          onClick={() => removeRow(idx)}
-                          title="Hapus baris"
-                          style={{
-                            padding: "4px 8px",
-                            fontSize: 12,
-                            color: "#dc2626",
-                            background: "#fef2f2",
-                            border: "1px solid #fecaca",
-                            borderRadius: 6,
-                            cursor: "pointer",
-                          }}
-                        >
+                        <button type="button" aria-label={`Hapus baris ${idx + 1}`} onClick={() => removeRow(idx)} style={{ ...tombol("hapus"), height: 28, padding: "0 10px" }}>
                           ×
                         </button>
                       </td>
@@ -674,68 +555,25 @@ export default function OpnameTableField(input: AlurkerjaMfeInputProps) {
             )}
           </tbody>
           <tfoot>
-            <tr style={{ background: "#f8fafc", fontWeight: 600 }}>
-              <td colSpan={4} style={{ ...tdStyle, borderTop: "1px solid #cbd5e1", borderBottom: "none" }}>
-                Total ({rows.length} item material)
+            <tr style={{ background: WARNA.halus }}>
+              <td colSpan={4} style={kakiStyle}>Total ({rows.length} item material)</td>
+              <td style={{ ...totalStyle, borderTop: `2px solid ${WARNA.garis}` }}>{summary.totalSJ.toLocaleString("id-ID")}</td>
+              <td style={{ ...totalStyle, borderTop: `2px solid ${WARNA.garis}` }}>{summary.totalOp.toLocaleString("id-ID")}</td>
+              <td style={{ ...kakiStyle, textAlign: "right", color: summary.totalSelisih === 0 ? WARNA.hijau : WARNA.kuning }}>{angkaSelisih(summary.totalSelisih)}</td>
+              <td style={{ ...kakiStyle, textAlign: "center" }}>
+                <span style={lencana(summary.statusKeseluruhan === "SESUAI" ? "ok" : "galat")}>{summary.statusKeseluruhan === "SESUAI" ? "Sesuai" : "Tidak Sesuai"}</span>
               </td>
-              <td style={{ ...tdStyle, textAlign: "right", borderTop: "1px solid #cbd5e1", borderBottom: "none" }}>
-                {summary.totalSJ.toLocaleString("id-ID")}
-              </td>
-              <td style={{ ...tdStyle, textAlign: "right", borderTop: "1px solid #cbd5e1", borderBottom: "none" }}>
-                {summary.totalOp.toLocaleString("id-ID")}
-              </td>
-              <td
-                style={{
-                  ...tdStyle,
-                  textAlign: "right",
-                  borderTop: "1px solid #cbd5e1",
-                  borderBottom: "none",
-                  color: summary.totalSelisih === 0 ? "#15803d" : "#b45309",
-                }}
-              >
-                {summary.totalSelisih > 0
-                  ? `+${summary.totalSelisih.toLocaleString("id-ID")}`
-                  : summary.totalSelisih.toLocaleString("id-ID")}
-              </td>
-              <td style={{ ...tdStyle, textAlign: "center", borderTop: "1px solid #cbd5e1", borderBottom: "none" }}>
-                <span
-                  style={{
-                    display: "inline-block",
-                    padding: "3px 8px",
-                    borderRadius: 999,
-                    fontSize: 11,
-                    fontWeight: 600,
-                    background: summary.statusKeseluruhan === "SESUAI" ? "#dcfce7" : "#fee2e2",
-                    color: summary.statusKeseluruhan === "SESUAI" ? "#166534" : "#991b1b",
-                  }}
-                >
-                  {summary.statusKeseluruhan === "SESUAI" ? "Sesuai" : "Tidak Sesuai"}
-                </span>
-              </td>
-              <td colSpan={isReadOnly ? 1 : 2} style={{ ...tdStyle, borderTop: "1px solid #cbd5e1", borderBottom: "none", fontSize: 11, color: "#64748b", textAlign: "right" }}>
-                {summary.charCount.toLocaleString("id-ID")} char ({summary.chunks.length} chunk)
-              </td>
+              <td colSpan={isReadOnly ? 1 : 2} style={kakiStyle} />
             </tr>
           </tfoot>
         </table>
       </div>
 
-      {/* Validation Message */}
-      {validationError && (
-        <div
-          style={{
-            marginTop: 8,
-            padding: "8px 10px",
-            borderRadius: 6,
-            background: "#fef2f2",
-            border: "1px solid #fecaca",
-            color: "#b91c1c",
-            fontSize: 12,
-          }}
-        >
-          {validationError}
-        </div>
+      {!isReadOnly && pemakaian >= 70 && (
+        <div style={{ marginTop: 6, textAlign: "right", fontSize: 11.5, color: WARNA.redup }}>Kapasitas terpakai {pemakaian}%</div>
       )}
+
+      {validationError && <div role="alert" style={{ ...kotakPesan("galat"), marginTop: 8 }}>{validationError}</div>}
     </div>
   );
 }

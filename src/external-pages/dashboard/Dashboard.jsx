@@ -1,0 +1,217 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { buatKlienLaporan } from '../../shared/laporan';
+import { angka, keAngka, keteranganKosong, urutanKolom } from './data';
+import { Bagian, Batang } from './Grafik';
+import Tabel from './Tabel';
+import Periode, { hitungPeriode, JENIS_SAH } from './Periode';
+import { pasangTema } from '../../shared/tema';
+import { CSS } from './styles';
+
+pasangTema();
+
+const JUMLAH = 'Jumlah_Data'; // pembatas baris di query; di sini diganti halaman dan dropdown
+const tanpaNomor = (t) => t.replace(/^\d+(\.\w+)*\s+/, '');
+
+const ambilConfig = (item) => {
+  const c = item?.additional_mfe_config || item?.edit_tabs?.mfeConfig?.additional_mfe_config || {};
+  return c.additional_mfe_config && typeof c.additional_mfe_config === 'object' ? c.additional_mfe_config : c;
+};
+
+function Kosong({ judul, pesan }) {
+  return <div className="dbx-kosong"><b>{judul}</b>{pesan}</div>;
+}
+
+function Isi({ q, hasil, baris, klik, tip, judul, adaPeriode }) {
+  const cfg = q.chart_config || {};
+  if (hasil.galat) return <Kosong judul="Data belum bisa ditampilkan" pesan={hasil.galat} />;
+  const kolom = urutanKolom(q.query, hasil.baris);
+  const desimal = cfg.value_format?.decimals;
+  if (q.visualization_type === 'number') {
+    const n = keAngka(hasil.baris[0]?.[cfg.value_column || kolom[0]]);
+    const satuan = (q.title.match(/\((Rp|hari)\)\s*$/) || [])[1];
+    return <div className="dbx-nilai" data-nol={!n}>{satuan === 'Rp' ? 'Rp' : ''}{angka(n ?? 0, desimal)}{satuan === 'hari' ? ' hari' : ''}</div>;
+  }
+  const kosong = keteranganKosong(hasil.baris, kolom);
+  if (kosong) return <Kosong {...kosong} judul={adaPeriode ? 'Tidak ada data pada periode ini' : kosong.judul} pesan={adaPeriode ? 'Coba periode lain, atau pilih Semua waktu.' : kosong.pesan} />;
+  // Grafik yang semua nilainya nol tidak menyampaikan apa-apa.
+  const grafik = ['bar', 'line', 'area', 'pie', 'funnel'].includes(q.visualization_type);
+  const kolomNilai = ['pie', 'funnel'].includes(q.visualization_type) ? (cfg.value_column || kolom[1]) : (cfg.y_axis || [kolom[1]])[0];
+  if (grafik && hasil.baris.every((b) => !keAngka(b[kolomNilai]))) return <Kosong judul={adaPeriode ? 'Tidak ada data pada periode ini' : 'Belum ada data'} pesan={adaPeriode ? 'Coba periode lain, atau pilih Semua waktu.' : ''} />;
+  if (['bar', 'line', 'area'].includes(q.visualization_type)) {
+    return <Batang baris={hasil.baris} kolomLabel={cfg.x_axis || kolom[0]} kolomNilai={(cfg.y_axis || [kolom[1]])[0]} desimal={desimal} klik={klik} tip={tip} />;
+  }
+  if (['pie', 'funnel'].includes(q.visualization_type)) {
+    return <Bagian baris={hasil.baris} kolomLabel={cfg.label_column || kolom[0]} kolomNilai={cfg.value_column || kolom[1]} tip={tip} />;
+  }
+  return <Tabel judul={judul} kolom={kolom} baris={hasil.baris} awal={baris} />;
+}
+
+function Saringan({ p, nilai, ubah, klien, dashId }) {
+  const [opsi, setOpsi] = useState(null);
+  const f = p.field_filter;
+  useEffect(() => {
+    if (f?.source?.kind === 'custom_list') setOpsi(f.source.options || []);
+    else if (f?.source?.kind === 'question') {
+      klien.jalankan(f.source.question_id, [], dashId).then((b) => setOpsi(b.map((r) => String(r[f.source.value_column])).map((v) => ({ label: v, value: v })))).catch(() => setOpsi(null));
+    }
+  }, [p.name]);
+  const label = p.filter_label || p.name.replace(/_/g, ' ');
+  return (
+    <label className="dbx-isian">{label}
+      {opsi ? (
+        <select className="dbx-kolom" value={nilai} onChange={(e) => ubah(e.target.value)}>
+          <option value="">Semua</option>
+          {opsi.map((o) => <option key={o.value} value={o.value}>{o.label || o.value}</option>)}
+        </select>
+      ) : <input className="dbx-kolom" type={p.type === 'number' ? 'number' : p.type === 'date' ? 'date' : 'text'} value={nilai} onChange={(e) => ubah(e.target.value)} />}
+    </label>
+  );
+}
+
+function Rincian({ buka, tutup }) {
+  const ref = useRef(null);
+  useEffect(() => { const d = ref.current; if (buka && !d.open) d.showModal(); if (!buka && d.open) d.close(); }, [buka]);
+  return (
+    <dialog ref={ref} className="dbx-panel" onClose={tutup} onClick={(e) => e.target === ref.current && tutup()} aria-label={buka?.judul}>
+      {buka && (
+        <>
+          <div className="dbx-judul"><div><h3>{buka.judul}</h3><p>{buka.nilai}</p></div><button type="button" className="dbx-tombol" onClick={tutup}>Tutup</button></div>
+          {buka.galat ? <Kosong judul="Rincian belum bisa ditampilkan" pesan={buka.galat} />
+            : !buka.hasil ? <div className="dbx-rangka" aria-label="Memuat rincian" />
+              : buka.hasil.length ? <Tabel judul={buka.judul} kolom={buka.kolom} baris={buka.hasil} />
+                : <Kosong judul="Tidak ada rincian" pesan="Tidak ada data untuk pilihan ini." />}
+        </>
+      )}
+    </dialog>
+  );
+}
+
+export default function Dashboard({ item, props, alurkerjaParams }) {
+  const kunciConfig = JSON.stringify(ambilConfig(item || props?.item)); // App bisa mengirim objek baru dengan isi yang sama
+  const config = useMemo(() => JSON.parse(kunciConfig), [kunciConfig]);
+  const params = alurkerjaParams || {};
+  const klien = useMemo(() => buatKlienLaporan({ alurkerjaParams: params }, config), [params.token, params.activeTenant, config]);
+  const dashId = config.dashboard_id;
+  const akar = useRef(null);
+  const [dash, setDash] = useState(null);
+  const [galat, setGalat] = useState(null);
+  const [tab, setTab] = useState(null);
+  const [hasil, setHasil] = useState({});
+  const [muat, setMuat] = useState({});
+  const [saring, setSaring] = useState({});
+  const [waktu, setWaktu] = useState(null);
+  const [mode, setMode] = useState(() => klien.mode());
+  const [versi, setVersi] = useState(0);
+  const [tip, setTip] = useState(null);
+  const [buka, setBuka] = useState(null);
+  const pDari = config.param_dari || 'tgl_dari', pSampai = config.param_sampai || 'tgl_sampai';
+  const pakaiPeriode = config.filter_periode !== 'tidak';
+  const kunciPeriode = `dbx-periode:${dashId}`;
+  const [periode, setPeriode] = useState(() => { try { const s = JSON.parse(window.localStorage.getItem(kunciPeriode)); if (JENIS_SAH.includes(s?.jenis)) return s; } catch { /* abaikan */ } return { jenis: config.periode_awal || 'semua' }; });
+  useEffect(() => { try { window.localStorage.setItem(kunciPeriode, JSON.stringify(periode)); } catch { /* abaikan */ } }, [kunciPeriode, periode]);
+  const rentang = useMemo(() => (pakaiPeriode ? hitungPeriode(periode) : null), [pakaiPeriode, periode]);
+  const kunciRentang = rentang ? `${rentang.dari}|${rentang.sampai}` : '';
+  const [rentangAktif, setRentangAktif] = useState(kunciRentang);
+  useEffect(() => { const t = setTimeout(() => setRentangAktif(kunciRentang), 400); return () => clearTimeout(t); }, [kunciRentang]); // tunggu isian selesai
+  const nilaiPeriode = useMemo(() => { if (!rentangAktif) return {}; const [d, s2] = rentangAktif.split('|'); return { [pDari]: d, [pSampai]: s2 }; }, [rentangAktif, pDari, pSampai]);
+
+  // Ikuti tombol Test/Live di App tanpa perlu memuat ulang halaman.
+  useEffect(() => { const t = setInterval(() => setMode(klien.mode()), 1500); return () => clearInterval(t); }, [klien]);
+
+  useEffect(() => {
+    if (!dashId) { setGalat({ jenis: 'konfigurasi', pesan: 'dashboard_id belum diisi di konfigurasi komponen.' }); return undefined; }
+    if (!params.token) return undefined; // App mengirim token sesaat setelah komponen tampil
+    let aktif = true;
+    setGalat(null);
+    klien.dashboard(dashId).then((d) => { if (!aktif) return; setDash(d); setTab((t) => t || d.layout_config?.tabs?.[0]?.id || 'semua'); })
+      .catch((e) => aktif && setGalat({ jenis: e.jenis, pesan: e.message }));
+    return () => { aktif = false; };
+  }, [klien, dashId, versi]);
+
+  const pertanyaan = useMemo(() => Object.fromEntries((dash?.questions || []).map((q) => [q.id, q])), [dash]);
+  const tabs = dash?.layout_config?.tabs || [];
+  const kartu = useMemo(() => (dash?.dashboard_items || [])
+    .filter((i) => i.type === 'question' && pertanyaan[i.question_id] && (!tabs.length || (tabs.some((t) => t.id === i.tab) ? i.tab : tabs[0].id) === tab))
+    .sort((a, b) => a.y - b.y || a.x - b.x), [dash, tab, pertanyaan]);
+  const saringan = useMemo(() => {
+    const m = new Map();
+    for (const k of kartu) for (const p of pertanyaan[k.question_id].parameters || []) if (p.name !== JUMLAH && p.name !== pDari && p.name !== pSampai && !p.name.startsWith('__') && !m.has(p.name)) m.set(p.name, p);
+    return [...m.values()];
+  }, [kartu, pertanyaan]);
+
+  const parameter = useCallback((q, tambahan = {}) => [...(q.parameters || []), ...Object.keys(tambahan).filter((n) => !(q.parameters || []).some((p) => p.name === n)).map((name) => ({ name }))]
+    .map((p) => ({ name: p.name, default_value: p.name === JUMLAH ? 'Semua' : String(tambahan[p.name] ?? saring[p.name] ?? p.default_value ?? '') }))
+    .filter((p) => p.default_value !== ''), [saring]);
+
+  useEffect(() => {
+    if (!kartu.length) return undefined;
+    let aktif = true;
+    const ids = [...new Set(kartu.map((k) => k.question_id))];
+    setMuat(Object.fromEntries(ids.map((i) => [i, true])));
+    Promise.all(ids.map((id) => klien.jalankan(id, parameter(pertanyaan[id], nilaiPeriode), dashId)
+      .then((b) => ({ baris: b }), (e) => { if (aktif && e.jenis === 'sesi') setGalat({ jenis: 'sesi', pesan: e.message }); return { baris: [], galat: e.message }; })
+      .then((h) => { if (!aktif) return; setHasil((s) => ({ ...s, [id]: h })); setMuat((s) => ({ ...s, [id]: false })); })))
+      .then(() => aktif && setWaktu(new Date()));
+    return () => { aktif = false; };
+  }, [kartu, klien, parameter, mode, nilaiPeriode]);
+
+  const tampilTip = useCallback((isi, x, y) => {
+    if (!isi) { setTip(null); return; }
+    const a = akar.current.getBoundingClientRect();
+    setTip({ ...isi, kiri: Math.min(x - a.left + 14, a.width - 200), atas: y - a.top + 16 });
+  }, []);
+
+  const bukaRincian = (k, q) => (barisAsli, nama) => {
+    const isi = {};
+    for (const [kol, par] of Object.entries(k.drill_down.param_map || {})) if (kol in barisAsli) isi[par] = barisAsli[kol];
+    const rinci = pertanyaan[k.drill_down.question_id];
+    const dasar = { judul: tanpaNomor(q.title), nilai: nama };
+    setTip(null); setBuka(dasar);
+    klien.jalankan(k.drill_down.question_id, parameter(rinci || {}, { ...nilaiPeriode, ...isi }), dashId)
+      .then((b) => setBuka({ ...dasar, hasil: b, kolom: urutanKolom(rinci?.query, b) }), (e) => setBuka({ ...dasar, galat: e.message }));
+  };
+
+  const ukuran = [10, 20, 50, 100].includes(Number(config.baris_awal)) ? Number(config.baris_awal) : 10;
+  return (
+    <div className="dbx" ref={akar}>
+      <style>{CSS}</style>
+      <header className="dbx-kepala">
+        <div>{config.tanpa_judul !== 'ya' && <h2>{config.judul || dash?.name || 'Dashboard'}</h2>}{config.deskripsi && <p>{config.deskripsi}</p>}</div>
+        <div className="dbx-alat">
+          <span className="dbx-mode" data-live={mode !== 'TEST'}>{mode === 'TEST' ? 'Data uji (Test)' : 'Data Live'}</span>
+          {waktu && <span>Diperbarui {waktu.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}</span>}
+          <button type="button" className="dbx-tombol" onClick={() => setVersi((v) => v + 1)}>Perbarui</button>
+        </div>
+      </header>
+      {galat && (
+        <div className="dbx-galat" role="alert"><span>{galat.pesan}</span>
+          {galat.jenis !== 'konfigurasi' && <button type="button" className="dbx-tombol" onClick={() => (galat.jenis === 'sesi' ? window.location.reload() : setVersi((v) => v + 1))}>{galat.jenis === 'sesi' ? 'Muat ulang halaman' : 'Coba lagi'}</button>}
+        </div>
+      )}
+      {!dash && !galat && <div className="dbx-rangka" aria-label="Memuat dashboard" />}
+      {(pakaiPeriode || saringan.length > 0) && (
+        <div className="dbx-saring">{pakaiPeriode && <Periode nilai={periode} ubah={setPeriode} rentang={rentang} />}{saringan.map((p) => <Saringan key={p.name} p={p} klien={klien} dashId={dashId} nilai={saring[p.name] ?? p.default_value ?? ''} ubah={(v) => setSaring((s) => ({ ...s, [p.name]: v }))} />)}</div>
+      )}
+      {tabs.length > 1 && (
+        <div className="dbx-tab" role="tablist">
+          {tabs.map((t) => <button key={t.id} type="button" role="tab" aria-selected={t.id === tab} onClick={() => setTab(t.id)}>{t.name}</button>)}
+        </div>
+      )}
+      <div className="dbx-grid" role="tabpanel">
+        {kartu.map((k) => {
+          const q = pertanyaan[k.question_id], h = hasil[q.id];
+          const angkaSaja = q.visualization_type === 'number';
+          const judul = angkaSaja ? tanpaNomor(q.title).replace(/\s*\((Rp|hari)\)\s*$/, '') : tanpaNomor(q.title);
+          return (
+            <section key={k.i} className="dbx-kartu" data-jenis={q.visualization_type} data-muat={!!(muat[q.id] && h)} style={{ '--lebar': k.w }} aria-label={judul}>
+              <div className="dbx-judul"><div><h3>{judul}</h3>{q.description && <p>{q.description}</p>}</div></div>
+              {h ? <Isi q={q} hasil={h} baris={ukuran} judul={judul} adaPeriode={!!rentangAktif} tip={tampilTip} klik={k.drill_down?.question_id ? bukaRincian(k, q) : null} /> : <div className="dbx-rangka" aria-label="Memuat data" />}
+            </section>
+          );
+        })}
+      </div>
+      {tip && <div className="dbx-tip" role="status" style={{ left: tip.kiri, top: tip.atas }}><b>{tip.nilai}</b><span>{tip.nama}{tip.catatan ? ` · ${tip.catatan}` : ''}</span></div>}
+      <Rincian buka={buka} tutup={() => setBuka(null)} />
+    </div>
+  );
+}

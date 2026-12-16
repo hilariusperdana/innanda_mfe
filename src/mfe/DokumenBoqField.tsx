@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import * as XLSX from "xlsx";
-import { AlurkerjaMfeInputProps } from "../shared/types/alurkerja";
+import type { AlurkerjaMfeInputProps } from "../shared/types/alurkerja";
+import { parseNumber } from "../shared/angka";
+import { HURUF, kotakPesan, tombol, WARNA } from "../shared/tema";
 
 const UNIT_OPTIONS = ["Pcs", "Meter", "Batang", "Roll", "Unit", "Set", "Box", "Lot", "Ls", "Lainnya"];
 const DEFAULT_LOCATIONS = ["Lokasi 1", "Lokasi 2", "Lokasi 3", "Lokasi 4", "Lokasi 5", "Lokasi 6"];
@@ -33,18 +35,6 @@ function createEmptyBoqRow(locCount: number): CompactBoqRow {
     s: "Pcs",
     v: Array.from({ length: locCount }, () => 0),
   };
-}
-
-function parseNumber(val: any): number {
-  if (typeof val === "number" && !Number.isNaN(val)) return val;
-  if (typeof val === "string") {
-    const t = val.trim();
-    if (!t || t === "-") return 0;
-    const cleaned = t.replace(/\s+/g, "").replace(/,/g, ".");
-    const num = parseFloat(cleaned);
-    return Number.isNaN(num) ? 0 : num;
-  }
-  return 0;
 }
 
 function normalizeHeader(h: any): string {
@@ -229,7 +219,7 @@ export default function DokumenBoqField(input: AlurkerjaMfeInputProps) {
 
   const [locations, setLocations] = useState<string[]>(initialData.l);
   const [rows, setRows] = useState<CompactBoqRow[]>(initialData.r);
-  const [uploadInfo, setUploadInfo] = useState<{ type: "success" | "error"; text: string } | null>(null);
+  const [uploadInfo, setUploadInfo] = useState<{ type: "ok" | "galat"; text: string } | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const summary = useMemo(() => {
@@ -257,7 +247,7 @@ export default function DokumenBoqField(input: AlurkerjaMfeInputProps) {
   const validationError = useMemo(() => {
     if (isReadOnly) return null;
     if (summary.chunks.length > MAX_CHUNKS) {
-      return `Ukuran data BOQ melebihi batas (${summary.charCount} karakter / ${MAX_CHUNKS} chunk).`;
+      return "Isi tabel BOQ melebihi kapasitas. Kurangi baris atau persingkat uraian.";
     }
     if (isRequired) {
       if (rows.length === 0) return "Minimal 1 baris material BOQ wajib diisi atau di-upload dari Excel.";
@@ -321,7 +311,7 @@ export default function DokumenBoqField(input: AlurkerjaMfeInputProps) {
 
       if (!parsed || parsed.rows.length === 0) {
         setUploadInfo({
-          type: "error",
+          type: "galat",
           text: "Tidak ditemukan data BOQ valid. Pastikan file Excel memiliki kolom DESIGNATOR, URAIAN, SATUAN, dan kolom Volume per lokasi.",
         });
         return;
@@ -330,13 +320,13 @@ export default function DokumenBoqField(input: AlurkerjaMfeInputProps) {
       setLocations(parsed.locations);
       setRows(parsed.rows);
       setUploadInfo({
-        type: "success",
-        text: `Berhasil membaca ${parsed.rows.length} item BOQ (${parsed.locations.length} lokasi) dari "${file.name}" (sheet: ${matchedSheet}). Silakan cek preview di bawah.`,
+        type: "ok",
+        text: `${parsed.rows.length} item BOQ (${parsed.locations.length} lokasi) terbaca dari "${file.name}" (sheet ${matchedSheet}). Periksa isinya sebelum mengirim.`,
       });
     } catch (err: any) {
       setUploadInfo({
-        type: "error",
-        text: `Gagal membaca file Excel: ${err?.message || "Format file tidak didukung."}`,
+        type: "galat",
+        text: `Excel gagal dibaca: ${err?.message || "format tidak dikenali."}`,
       });
     } finally {
       if (fileInputRef.current) fileInputRef.current.value = "";
@@ -425,163 +415,60 @@ export default function DokumenBoqField(input: AlurkerjaMfeInputProps) {
   const cellInputStyle: React.CSSProperties = {
     width: "100%",
     boxSizing: "border-box",
-    padding: "5px 7px",
+    height: 30,
+    padding: "0 8px",
     fontSize: 12,
-    border: "1px solid #cbd5e1",
-    borderRadius: 6,
-    background: isReadOnly ? "#f8fafc" : "#ffffff",
-    color: "#0f172a",
-    outline: "none",
+    fontFamily: "inherit",
+    border: `1px solid ${WARNA.garis}`,
+    borderRadius: 7,
+    background: WARNA.kartu,
+    color: WARNA.teks,
   };
-
   const thStyle: React.CSSProperties = {
     padding: "7px 8px",
     textAlign: "center",
     fontSize: 11,
-    fontWeight: 700,
-    color: "#1e293b",
-    background: "#f1f5f9",
-    border: "1px solid #cbd5e1",
+    fontWeight: 600,
+    color: WARNA.teks,
+    background: WARNA.halus,
+    border: `1px solid ${WARNA.garis}`,
     whiteSpace: "nowrap",
   };
-
-  const tdStyle: React.CSSProperties = {
-    padding: "5px 7px",
-    border: "1px solid #e2e8f0",
-    verticalAlign: "middle",
-    fontSize: 12,
-    color: "#0f172a",
-  };
+  const tdStyle: React.CSSProperties = { padding: "5px 7px", border: `1px solid ${WARNA.garis}`, verticalAlign: "middle", fontSize: 12, color: WARNA.teks };
+  const totalStyle: React.CSSProperties = { ...tdStyle, background: WARNA.utamaLembut, color: WARNA.utama, fontWeight: 700, textAlign: "right", fontVariantNumeric: "tabular-nums" };
+  const kakiStyle: React.CSSProperties = { ...tdStyle, borderTop: `2px solid ${WARNA.garis}`, fontWeight: 700, fontVariantNumeric: "tabular-nums" };
+  const pemakaian = Math.round((summary.charCount / (MAX_CHUNKS * CHUNK_SIZE)) * 100);
 
   return (
     <div
-      style={{
-        width: "100%",
-        background: "#ffffff",
-        border: "1px solid #e2e8f0",
-        borderRadius: 10,
-        padding: 14,
-        boxSizing: "border-box",
-        fontFamily: "Inter, system-ui, -apple-system, sans-serif",
-      }}
+      className="inn-mfe"
+      style={{ width: "100%", maxWidth: "100%", minWidth: 0, overflow: "hidden", background: WARNA.kartu, color: WARNA.teks, border: `1px solid ${WARNA.garis}`, borderRadius: 12, padding: 14, boxSizing: "border-box", fontFamily: HURUF }}
     >
-      {/* Header & Action Toolbar */}
-      <div
-        style={{
-          display: "flex",
-          flexWrap: "wrap",
-          justifyContent: "space-between",
-          alignItems: "center",
-          gap: 10,
-          marginBottom: 10,
-        }}
-      >
+      <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 10, marginBottom: 10 }}>
         <div>
-          <div style={{ fontSize: 14, fontWeight: 600, color: "#0f172a" }}>
+          <div style={{ fontSize: 14, fontWeight: 600 }}>
             {labelText}
-            {isRequired && !isReadOnly ? <span style={{ color: "#dc2626", marginLeft: 4 }}>*</span> : null}
+            {isRequired && !isReadOnly ? <span style={{ color: WARNA.merah, marginLeft: 4 }}>*</span> : null}
           </div>
-          <div style={{ fontSize: 11, color: "#64748b", marginTop: 2 }}>
-            Format <strong>BOQ Kebutuhan Request Material</strong> (Designator, Uraian, Satuan, Volume per Lokasi, &amp; Total Volume otomatis). Upload Excel langsung tampil di tabel ini.
+          <div style={{ fontSize: 12, color: WARNA.redup, marginTop: 2 }}>
+            Isi Designator, Uraian, Satuan, dan Volume per lokasi. Total Volume dihitung otomatis.
           </div>
         </div>
 
         {!isReadOnly && (
           <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept=".xlsx,.xls,.csv"
-              onChange={handleExcelUpload}
-              style={{ display: "none" }}
-            />
-            <button
-              type="button"
-              onClick={handleDownloadTemplate}
-              style={{
-                padding: "6px 10px",
-                fontSize: 12,
-                fontWeight: 500,
-                color: "#334155",
-                background: "#f8fafc",
-                border: "1px solid #cbd5e1",
-                borderRadius: 6,
-                cursor: "pointer",
-              }}
-            >
-              Download Template BOQ (.xlsx)
-            </button>
-            <button
-              type="button"
-              onClick={() => fileInputRef.current?.click()}
-              style={{
-                padding: "6px 12px",
-                fontSize: 12,
-                fontWeight: 600,
-                color: "#ffffff",
-                background: "#059669",
-                border: "none",
-                borderRadius: 6,
-                cursor: "pointer",
-              }}
-            >
-              Upload Excel BOQ (.xlsx)
-            </button>
-            <button
-              type="button"
-              onClick={addLocation}
-              style={{
-                padding: "6px 10px",
-                fontSize: 12,
-                fontWeight: 600,
-                color: "#1d4ed8",
-                background: "#eff6ff",
-                border: "1px solid #bfdbfe",
-                borderRadius: 6,
-                cursor: "pointer",
-              }}
-            >
-              + Tambah Lokasi
-            </button>
-            <button
-              type="button"
-              onClick={addRow}
-              style={{
-                padding: "6px 12px",
-                fontSize: 12,
-                fontWeight: 600,
-                color: "#ffffff",
-                background: "#2563eb",
-                border: "none",
-                borderRadius: 6,
-                cursor: "pointer",
-              }}
-            >
-              + Tambah Baris
-            </button>
+            <input ref={fileInputRef} type="file" accept=".xlsx,.xls,.csv" onChange={handleExcelUpload} style={{ display: "none" }} />
+            <button type="button" onClick={handleDownloadTemplate} style={tombol("biasa")}>Unduh Template Excel</button>
+            <button type="button" onClick={() => fileInputRef.current?.click()} style={tombol("lembut")}>Unggah Excel</button>
+            <button type="button" onClick={addLocation} style={tombol("lembut")}>+ Tambah Lokasi</button>
+            <button type="button" onClick={addRow} style={tombol("utama")}>+ Tambah Baris</button>
           </div>
         )}
       </div>
 
-      {/* Upload Status Banner */}
-      {uploadInfo && (
-        <div
-          style={{
-            marginBottom: 10,
-            padding: "8px 10px",
-            borderRadius: 6,
-            fontSize: 12,
-            background: uploadInfo.type === "success" ? "#ecfdf5" : "#fef2f2",
-            border: `1px solid ${uploadInfo.type === "success" ? "#a7f3d0" : "#fecaca"}`,
-            color: uploadInfo.type === "success" ? "#065f46" : "#b91c1c",
-          }}
-        >
-          {uploadInfo.text}
-        </div>
-      )}
+      {uploadInfo && <div role="status" style={{ ...kotakPesan(uploadInfo.type), marginBottom: 10 }}>{uploadInfo.text}</div>}
 
-      {/* Responsive BOQ Table */}
-      <div style={{ width: "100%", overflowX: "auto", border: "1px solid #cbd5e1", borderRadius: 8 }}>
+      <div style={{ width: "100%", overflowX: "auto", border: `1px solid ${WARNA.garis}`, borderRadius: 10 }}>
         <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 680 + locations.length * 105 }}>
           <thead>
             <tr>
@@ -590,23 +477,15 @@ export default function DokumenBoqField(input: AlurkerjaMfeInputProps) {
               <th rowSpan={2} style={{ ...thStyle, minWidth: 230 }}>URAIAN</th>
               <th rowSpan={2} style={{ ...thStyle, width: 90 }}>SATUAN</th>
               {locations.map((_, locIdx) => (
-                <th key={`vol-${locIdx}`} style={{ ...thStyle, minWidth: 105, background: "#e2e8f0" }}>
+                <th key={`vol-${locIdx}`} style={{ ...thStyle, minWidth: 105 }}>
                   <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 4 }}>
                     <span>Volume</span>
                     {!isReadOnly && locations.length > 1 && (
                       <button
                         type="button"
+                        aria-label={`Hapus kolom ${locations[locIdx]}`}
                         onClick={() => removeLocation(locIdx)}
-                        title="Hapus kolom lokasi ini"
-                        style={{
-                          padding: "0 4px",
-                          fontSize: 11,
-                          lineHeight: "14px",
-                          color: "#dc2626",
-                          background: "transparent",
-                          border: "none",
-                          cursor: "pointer",
-                        }}
+                        style={{ padding: "0 4px", fontSize: 12, color: WARNA.merah, background: "transparent", border: "none", cursor: "pointer" }}
                       >
                         ×
                       </button>
@@ -614,31 +493,22 @@ export default function DokumenBoqField(input: AlurkerjaMfeInputProps) {
                   </div>
                 </th>
               ))}
-              <th rowSpan={2} style={{ ...thStyle, width: 105, background: "#fef9c3", color: "#854d0e" }}>
-                Total Volume
-              </th>
-              {!isReadOnly && (
-                <th rowSpan={2} style={{ ...thStyle, width: 46 }}>Aksi</th>
-              )}
+              <th rowSpan={2} style={{ ...thStyle, width: 105, background: WARNA.utamaLembut, color: WARNA.utama }}>Total Volume</th>
+              {!isReadOnly && <th rowSpan={2} style={{ ...thStyle, width: 46 }}>Aksi</th>}
             </tr>
             <tr>
               {locations.map((locName, locIdx) => (
-                <th key={`loc-${locIdx}`} style={{ ...thStyle, padding: "4px 6px", background: "#f8fafc" }}>
+                <th key={`loc-${locIdx}`} style={{ ...thStyle, padding: "4px 6px" }}>
                   {isReadOnly ? (
                     <span style={{ fontWeight: 600, fontSize: 11 }}>{locName}</span>
                   ) : (
                     <input
                       type="text"
+                      aria-label={`Nama lokasi ${locIdx + 1}`}
                       value={locName}
                       placeholder="NAMA LOKASI"
                       onChange={(e) => renameLocation(locIdx, e.target.value)}
-                      style={{
-                        ...cellInputStyle,
-                        fontSize: 11,
-                        fontWeight: 600,
-                        textAlign: "center",
-                        padding: "4px 6px",
-                      }}
+                      style={{ ...cellInputStyle, fontSize: 11, fontWeight: 600, textAlign: "center", height: 26 }}
                     />
                   )}
                 </th>
@@ -648,27 +518,23 @@ export default function DokumenBoqField(input: AlurkerjaMfeInputProps) {
           <tbody>
             {rows.length === 0 ? (
               <tr>
-                <td
-                  colSpan={5 + locations.length + (isReadOnly ? 0 : 1)}
-                  style={{ ...tdStyle, textAlign: "center", color: "#64748b", padding: 16 }}
-                >
-                  Belum ada data BOQ. Klik &ldquo;Upload Excel BOQ&rdquo; atau &ldquo;+ Tambah Baris&rdquo;.
+                <td colSpan={5 + locations.length + (isReadOnly ? 0 : 1)} style={{ ...tdStyle, textAlign: "center", color: WARNA.redup, padding: 16 }}>
+                  {isReadOnly ? "Belum ada data BOQ." : "Belum ada data BOQ. Pilih “Unggah Excel” atau “+ Tambah Baris”."}
                 </td>
               </tr>
             ) : (
               rows.map((row, rowIdx) => {
                 const rowTotal = row.v.reduce((a, b) => a + (Number(b) || 0), 0);
                 return (
-                  <tr key={rowIdx} style={{ background: rowIdx % 2 === 0 ? "#ffffff" : "#f8fafc" }}>
-                    <td style={{ ...tdStyle, textAlign: "center", color: "#64748b", fontWeight: 500 }}>
-                      {rowIdx + 1}
-                    </td>
+                  <tr key={rowIdx}>
+                    <td style={{ ...tdStyle, textAlign: "center", color: WARNA.redup }}>{rowIdx + 1}</td>
                     <td style={tdStyle}>
                       {isReadOnly ? (
                         <span style={{ fontWeight: 500 }}>{row.d || "-"}</span>
                       ) : (
                         <input
                           type="text"
+                          aria-label={`Designator, baris ${rowIdx + 1}`}
                           value={row.d}
                           placeholder="Contoh: OTB 24 Core"
                           onChange={(e) => updateRowField(rowIdx, { d: e.target.value })}
@@ -682,6 +548,7 @@ export default function DokumenBoqField(input: AlurkerjaMfeInputProps) {
                       ) : (
                         <input
                           type="text"
+                          aria-label={`Uraian, baris ${rowIdx + 1}`}
                           value={row.u}
                           placeholder="Contoh: OTB 24 Core Fiberstar Merk PAZ"
                           onChange={(e) => updateRowField(rowIdx, { u: e.target.value })}
@@ -693,15 +560,12 @@ export default function DokumenBoqField(input: AlurkerjaMfeInputProps) {
                       {isReadOnly ? (
                         <span>{row.s || "-"}</span>
                       ) : (
-                        <select
-                          value={UNIT_OPTIONS.includes(row.s) ? row.s : "Lainnya"}
-                          onChange={(e) => updateRowField(rowIdx, { s: e.target.value })}
-                          style={cellInputStyle}
-                        >
+                        // Satuan di luar daftar (mis. dari Excel) tetap tampil apa adanya, tidak diganti "Lainnya".
+                        <select aria-label={`Satuan, baris ${rowIdx + 1}`} value={row.s} onChange={(e) => updateRowField(rowIdx, { s: e.target.value })} style={{ ...cellInputStyle, minWidth: 92 }}>
+                          {!row.s && <option value="">Pilih…</option>}
+                          {row.s && !UNIT_OPTIONS.includes(row.s) && <option value={row.s}>{row.s}</option>}
                           {UNIT_OPTIONS.map((opt) => (
-                            <option key={opt} value={opt}>
-                              {opt}
-                            </option>
+                            <option key={opt} value={opt}>{opt}</option>
                           ))}
                         </select>
                       )}
@@ -709,16 +573,15 @@ export default function DokumenBoqField(input: AlurkerjaMfeInputProps) {
                     {locations.map((_, locIdx) => {
                       const val = Number(row.v[locIdx]) || 0;
                       return (
-                        <td key={locIdx} style={{ ...tdStyle, textAlign: "right" }}>
+                        <td key={locIdx} style={{ ...tdStyle, textAlign: "right", fontVariantNumeric: "tabular-nums" }}>
                           {isReadOnly ? (
-                            <span style={{ color: val === 0 ? "#94a3b8" : "#0f172a" }}>
-                              {val === 0 ? "-" : val.toLocaleString("id-ID")}
-                            </span>
+                            <span style={val === 0 ? { color: WARNA.redup } : undefined}>{val === 0 ? "-" : val.toLocaleString("id-ID")}</span>
                           ) : (
                             <input
                               type="number"
                               min={0}
                               step="any"
+                              aria-label={`${locations[locIdx]}, baris ${rowIdx + 1}`}
                               value={val === 0 ? "" : val}
                               placeholder="-"
                               onChange={(e) => updateRowVolume(rowIdx, locIdx, parseFloat(e.target.value) || 0)}
@@ -728,33 +591,12 @@ export default function DokumenBoqField(input: AlurkerjaMfeInputProps) {
                         </td>
                       );
                     })}
-                    <td
-                      style={{
-                        ...tdStyle,
-                        textAlign: "right",
-                        fontWeight: 700,
-                        background: "#fefce8",
-                        color: rowTotal === 0 ? "#94a3b8" : "#854d0e",
-                      }}
-                    >
+                    <td style={{ ...totalStyle, ...(rowTotal === 0 ? { color: WARNA.redup } : null) }}>
                       {rowTotal === 0 ? "-" : rowTotal.toLocaleString("id-ID")}
                     </td>
                     {!isReadOnly && (
                       <td style={{ ...tdStyle, textAlign: "center" }}>
-                        <button
-                          type="button"
-                          onClick={() => removeRow(rowIdx)}
-                          title="Hapus baris"
-                          style={{
-                            padding: "4px 8px",
-                            fontSize: 12,
-                            color: "#dc2626",
-                            background: "#fef2f2",
-                            border: "1px solid #fecaca",
-                            borderRadius: 6,
-                            cursor: "pointer",
-                          }}
-                        >
+                        <button type="button" aria-label={`Hapus baris ${rowIdx + 1}`} onClick={() => removeRow(rowIdx)} style={{ ...tombol("hapus"), height: 28, padding: "0 10px" }}>
                           ×
                         </button>
                       </td>
@@ -765,69 +607,28 @@ export default function DokumenBoqField(input: AlurkerjaMfeInputProps) {
             )}
           </tbody>
           <tfoot>
-            <tr style={{ background: "#f1f5f9", fontWeight: 700 }}>
-              <td colSpan={4} style={{ ...tdStyle, borderTop: "2px solid #cbd5e1" }}>
-                Total ({rows.length} item BOQ)
-              </td>
+            <tr style={{ background: WARNA.halus }}>
+              <td colSpan={4} style={kakiStyle}>Total ({rows.length} item BOQ)</td>
               {summary.colTotals.map((tot, locIdx) => (
-                <td key={`tot-${locIdx}`} style={{ ...tdStyle, textAlign: "right", borderTop: "2px solid #cbd5e1" }}>
+                <td key={`tot-${locIdx}`} style={{ ...kakiStyle, textAlign: "right" }}>
                   {tot === 0 ? "-" : tot.toLocaleString("id-ID")}
                 </td>
               ))}
-              <td
-                style={{
-                  ...tdStyle,
-                  textAlign: "right",
-                  borderTop: "2px solid #cbd5e1",
-                  background: "#fef08a",
-                  color: "#713f12",
-                }}
-              >
+              <td style={{ ...totalStyle, borderTop: `2px solid ${WARNA.garis}` }}>
                 {summary.grandTotalVolume === 0 ? "-" : summary.grandTotalVolume.toLocaleString("id-ID")}
               </td>
-              {!isReadOnly && (
-                <td style={{ ...tdStyle, borderTop: "2px solid #cbd5e1" }} />
-              )}
+              {!isReadOnly && <td style={kakiStyle} />}
             </tr>
           </tfoot>
         </table>
       </div>
 
-      {/* Footer Info */}
-      <div
-        style={{
-          marginTop: 6,
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          fontSize: 11,
-          color: "#64748b",
-        }}
-      >
-        <span>
-          {locations.length} kolom lokasi aktif · Total keseluruhan volume: <strong>{summary.grandTotalVolume.toLocaleString("id-ID")}</strong>
-        </span>
-        <span>
-          Payload: {summary.charCount.toLocaleString("id-ID")} char ({summary.chunks.length} chunk)
-        </span>
+      <div style={{ marginTop: 6, display: "flex", justifyContent: "space-between", fontSize: 11.5, color: WARNA.redup }}>
+        <span>{locations.length} kolom lokasi</span>
+        {!isReadOnly && pemakaian >= 70 && <span>Kapasitas terpakai {pemakaian}%</span>}
       </div>
 
-      {/* Validation Message */}
-      {validationError && (
-        <div
-          style={{
-            marginTop: 8,
-            padding: "8px 10px",
-            borderRadius: 6,
-            background: "#fef2f2",
-            border: "1px solid #fecaca",
-            color: "#b91c1c",
-            fontSize: 12,
-          }}
-        >
-          {validationError}
-        </div>
-      )}
+      {validationError && <div role="alert" style={{ ...kotakPesan("galat"), marginTop: 8 }}>{validationError}</div>}
     </div>
   );
 }

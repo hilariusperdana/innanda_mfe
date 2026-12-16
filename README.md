@@ -1,108 +1,225 @@
-# innanda_mfe — AlurKerja v2 MFE & External Pages (PT Innanda Indah)
+# innanda_mfe
 
-Repo ini adalah **source of truth + GitHub Pages output** untuk seluruh MFE Form Field dan External Page PT Innanda Indah (workspace `innandadev`).
+Komponen Micro Frontend untuk workspace AlurKerja PT Innanda Indah: field form BPMN dan halaman khusus (External Page). Repo ini sekaligus menyimpan source (`src/`) dan hasil build yang disajikan GitHub Pages (`docs/`).
 
-- URL remote: `https://hilariusperdana.github.io/innanda_mfe/remoteEntry.js`
-- Module Federation name / component scope: `inn_opname`
-- GitHub Pages dipublish dari folder **`docs/`** branch `main`.
+| | |
+|---|---|
+| Alamat remote | `https://hilariusperdana.github.io/innanda_mfe/remoteEntry.js` |
+| Component scope | `inn_opname` (sama untuk semua komponen) |
+| Workspace | `innandadev` |
+| GitHub Pages | branch `main`, folder `/docs` |
 
-## Struktur repo
+## Daftar komponen
 
-```
-innanda_mfe_ghpages/
-├─ src/
-│  ├─ index.js                         # entry standalone preview
-│  ├─ bootstrap.tsx                    # preview lokal (bukan yang dipakai AlurKerja)
-│  ├─ mfe/                             # MFE Form Field (di dalam form BPMN)
-│  │  ├─ DynamicTableField.tsx         # expose: dynamic_table
-│  │  ├─ DocGeneratorField.tsx         # expose: doc_generator
-│  │  ├─ DokumenBoqField.tsx           # expose: dokumen_boq
-│  │  └─ OpnameTableField.tsx          # expose: opname_table_field
-│  ├─ external-pages/                  # Komponen External Page
-│  │  ├─ TablePresetBuilderPage.tsx    # expose: table_preset_builder
-│  │  └─ HistoryViewerPage.tsx         # expose: history_viewer
-│  └─ shared/types/alurkerja.ts        # tipe bersama
-├─ templates/                          # template .docx (PR, PO, INVOICE)
-├─ scripts/postbuild.mjs               # copy templates + .nojekyll ke docs/
-├─ docs/                               # HASIL BUILD (GitHub Pages root)
-├─ webpack.config.js
-├─ package.json / package-lock.json
-├─ tsconfig.json
-└─ .github/workflows/ci.yml             (optional, cek build saat PR)
-```
-
-## Komponen yang sudah terpasang
-
-| component_name | Jenis | File | Dipakai di |
+| `component_name` | Jenis | Kegunaan | Source |
 |---|---|---|---|
-| `dynamic_table` | MFE Form | `src/mfe/DynamicTableField.tsx` | BOQ, Logistik, PO, Opname, RAB (preset Master Data) |
-| `doc_generator` | MFE Form | `src/mfe/DocGeneratorField.tsx` | Generator dokumen .docx (PR, PO, Invoice) |
-| `dokumen_boq` | MFE Form | `src/mfe/DokumenBoqField.tsx` | BOQ versi awal |
-| `opname_table_field` | MFE Form | `src/mfe/OpnameTableField.tsx` | Opname versi awal |
-| `table_preset_builder` | External Page | `src/external-pages/TablePresetBuilderPage.tsx` | External Page `kelola-preset-tabel-mfe` |
-| `history_viewer` | External Page | `src/external-pages/HistoryViewerPage.tsx` | External Page `riwayat-monitoring-proses` |
+| `dynamic_table` | Field form | Tabel yang kolomnya diatur dari preset Master Data: BOQ, logistik, PO, opname, RAB, daftar site | `src/mfe/DynamicTableField.tsx` |
+| `doc_generator` | Field form | Membuat dokumen Word atau PDF (PR, PO, Invoice) dari data proses | `src/mfe/DocGeneratorField.tsx` |
+| `pemilih_data` | Field form | Memilih satu baris Database Table atau question, lalu mengisi field lain | `src/mfe/pemilih-data/` |
+| `dokumen_boq` | Field form | BOQ versi awal. Masih dipakai pengadaan non-project; form baru pakai `dynamic_table` | `src/mfe/DokumenBoqField.tsx` |
+| `opname_table_field` | Field form | Opname versi awal. Form baru pakai `dynamic_table` | `src/mfe/OpnameTableField.tsx` |
+| `dashboard_viewer` | Halaman | Menampilkan dashboard Analytics dengan filter waktu, tabel dinamis, dan CSV | `src/external-pages/dashboard/` |
+| `history_viewer` | Halaman | Riwayat proses: langkah berjalan, data, tabel, dan unduh dokumen | `src/external-pages/HistoryViewerPage.tsx` |
+| `table_preset_builder` | Halaman | Mengelola preset `dynamic_table` | `src/external-pages/TablePresetBuilderPage.tsx` |
 
-## Cara memuat di AlurKerja
+Halaman yang terpasang di `innandadev`:
 
-Semua form MFE dan External Page memakai remote yang sama:
+| Halaman (slug) | Komponen |
+|---|---|
+| `riwayat-monitoring-proses` | `history_viewer` |
+| `kelola-preset-tabel-mfe` | `table_preset_builder` |
+| `uji-dashboard-keuangan`, `uji-dashboard-project`, `uji-dashboard-pengadaan` | `dashboard_viewer` |
 
-- `url` / `mfe_url`: `https://hilariusperdana.github.io/innanda_mfe/remoteEntry.js`
-- `component_scope`: `inn_opname`
-- `component_name`: nama expose di tabel atas
+Alamat halaman di App: `/innandadev/app/external-page/<slug>`.
 
-External Page di AlurKerja adalah halaman Page Builder berisi field:
+## Memasang di AlurKerja
+
+Di Form Builder atau External Page, tambahkan komponen **External Micro Frontend Form**:
+
+| Isian | Nilai |
+|---|---|
+| Url | alamat remote di atas |
+| Component Scope | `inn_opname` |
+| Component Name | nama dari daftar komponen |
+| Height | `auto` (bawaan form 500px) |
+| Key | nama variabel proses yang menyimpan nilainya |
+
+Pengaturan tiap komponen diisi di **Configuration** (`additional_mfe_config`). Bentuk JSON-nya:
 
 ```json
 {
   "ui_type": "EXTERNAL_MICRO_FRONTEND_FORM",
+  "name": "dokumenBOQ",
   "url": "https://hilariusperdana.github.io/innanda_mfe/remoteEntry.js",
   "mfe_url": "https://hilariusperdana.github.io/innanda_mfe/remoteEntry.js",
   "component_scope": "inn_opname",
-  "component_name": "table_preset_builder"
+  "component_name": "dynamic_table",
+  "height": "auto",
+  "constraints": { "required": true },
+  "additional_mfe_config": { "preset": "dokumen_boq" }
 }
 ```
 
-## Menambah MFE Form baru
+Bila field **Required**, form menolak dikirim selama isinya belum sah. Field yang disembunyikan logika form tidak menahan pengiriman.
 
-1. Buat komponen di `src/mfe/NamaField.tsx` (default export, props mengikuti `shared/types/alurkerja.ts`).
-2. Daftarkan expose di `webpack.config.js` (bagian `exposes`), mis. `"./nama_field": "./src/mfe/NamaField.tsx"`.
-3. Jalankan build:
-   ```bash
-   npm install
-   npm run build
-   ```
-   Output masuk ke `docs/` (chunk lama otomatis dibersihkan, template & `.nojekyll` disalin).
-4. Commit source + `docs/`. Setelah push ke `main`, GitHub Pages langsung menyajikan build baru.
-5. Di AlurKerja Form Builder pasang field Micro Frontend dengan `component_scope: inn_opname` dan `component_name: nama_field`.
+## Konfigurasi komponen
 
-## Menambah External Page baru
+### `dynamic_table`
 
-1. Buat komponen halaman di `src/external-pages/NamaPage.tsx`.
-2. Daftarkan expose di `webpack.config.js`.
-3. Build seperti di atas, commit + push.
-4. Di AlurKerja (workspace `innandadev`) buat/halaman External Page via Page Builder (atau MCP `create_external_page`) dengan field `EXTERNAL_MICRO_FRONTEND_FORM` yang menunjuk `url`, `component_scope: inn_opname`, dan `component_name` expose baru. Tidak perlu repo/remoteEntry baru.
+Pakai salah satu:
 
-## Build & Deploy
+1. **Preset** (disarankan): `{ "preset": "dokumen_boq" }`. Isi preset dikelola di halaman Kelola Preset Tabel MFE dan tersimpan di Master Data. Kode yang salah atau nonaktif menampilkan pesan, bukan tabel lain.
+2. **Kolom langsung**, satu isian per kolom: `col_1` = `Nama Barang`, `col_2` = `Satuan:select:Pcs|Meter`, `col_3` = `Qty:number`, `col_4` = `Jumlah:formula:col_3*2`. Tambahkan `:disabled` di akhir untuk mengunci kolom.
+
+| Kunci | Isi |
+|---|---|
+| `preset` | Kode preset |
+| `title`, `subtitle` | Judul dan keterangan tabel |
+| `readOnly` | `true` untuk seluruh tabel (sama dengan field disabled) |
+| `readOnlyColumns`, `readOnlyGroup` | Mengunci kolom tertentu atau grup volume |
+| `extraColumns` | Kolom tambahan di atas preset |
+| `syncTotalToField` | Menyalin total kolom ke field lain, mis. `amount->totalNilaiPO` |
+| `enableExcel`, `enableTemplate`, `templateFileName` | Tombol Excel dan nama berkas template |
+
+Pengaturan per kolom di preset: `key`, `label`, `type` (`text`, `number`, `select`, `formula`, `status`), `required`, `readOnly`, `total`, `options`, `optionsMaster`, `formula`, `excelAliases`, `position`, `headerBg`, `width`.
+
+- **Pilihan dari Master Data:** `optionsMaster` berisi `slug-tabel:kolom`, mis. `Master-Vendor-UZ5rw:vendor_name`. Baris nonaktif dilewati. `options` dipakai bila Master Data tidak terbaca.
+- **Unggah Excel di tahap lanjutan:** bila ada kolom terkunci, Excel hanya mengisi kolom yang terbuka. Baris dicocokkan dari kolom teks wajib (designator dan uraian); baris yang tidak dikenal dilewati dan disebutkan.
+- **Angka di Excel:** `1.250.000` dan `12.500` dibaca ribuan; `12,5` dan `2.5` dibaca desimal.
+
+> `key` kolom adalah kontrak data. Mengganti atau menghapus `key` membuat isi proses yang sedang berjalan tidak terbaca. Perubahan preset langsung berlaku di semua form, jadi sebaiknya hanya menambah kolom.
+
+**Bentuk data.** Nilai disimpan sebagai teks JSON `{"g": ["Lokasi 1"], "r": [{"d": "...", "_g": [1]}]}`; `g` dan `_g` hanya ada bila grup kolom aktif. Karena batas variabel Camunda, teks dipotong per 3.600 karakter:
+
+| Variabel | Isi |
+|---|---|
+| `nama` | Potongan pertama |
+| `nama_chunks` | Jumlah potongan |
+| `nama_2` … `nama_10` | Potongan berikutnya (paling banyak 36.000 karakter) |
+
+Proses yang membawa tabel ke proses lain harus ikut membawa semua variabel itu.
+
+### `doc_generator`
+
+| Kunci | Isi |
+|---|---|
+| `templateCode` | `PR`, `PO`, atau `INVOICE` |
+| `title`, `subtitle` | Teks di form |
+| `tableField` | Variabel tabel untuk rincian item. Bawaan: `dokumenBOQVendor`, `dokumenBOQ`, lalu `tabelRAB` |
+| `masterDataSlug`, `templateUrl` | Hanya bila sumber templatenya berbeda |
+
+Template dicari berurutan: kolom `template_url` di Master Template Dokumen, `templateUrl`, lalu `templates/` di repo ini. Pengguna juga bisa mengganti template untuk satu dokumen.
+
+Penanda di template Word ditulis `${nama}` atau `{{nama}}`:
+
+- **Data umum:** nama variabel form, atau nama baku seperti `pr_id`, `po_id`, `no_invoice`, `project_id`, `vendor`, `tanggal_po`, `grand_total_po`, `nilai_jual`, `dpp`, `ppn`, `pph`. Padanan ke nama variabel form ada di `SUMBER` (`src/shared/isi-dokumen.ts`).
+- **Rincian item:** baris tabel Word yang memuat `${uraian}`, `${designator}`, atau `${material_code}` diulang untuk setiap baris tabel. Penanda lain di baris itu: `${no}`, `${satuan}`, `${qty}`, `${harga_satuan}`, `${subtotal}`, `${keterangan}`.
+
+Data yang belum ada ditulis `-` dan disebutkan di form. Template bawaan masih sementara, menunggu format resmi (kop, logo, penomoran).
+
+### `pemilih_data`
+
+| Kunci | Isi |
+|---|---|
+| `tabel` | Nama Database Table. API-nya hanya untuk Owner/Admin SOP |
+| `question_id`, `dashboard_id`, `parameter` | Pengganti `tabel` supaya anggota biasa bisa membaca: question di dashboard yang terbuka untuk mereka |
+| `mode` | `LIVE` bila question membaca Database Table, karena tabelnya hanya ada di skema Live |
+| `kolom_nilai`, `kolom_label` | Kolom yang disimpan, dan teks pilihan mis. `{kode} · {nama}` |
+| `kolom_info`, `judul_kolom` | Rincian baris terpilih dan judulnya |
+| `filter`, `kecualikan_terisi` | Saringan, mis. `{"status": "DRAFT"}`, dan kolom yang harus masih kosong |
+| `isi_field` | Field form yang ikut diisi, mis. `{"namaProject": "nama"}` |
+| `urut`, `urutan`, `placeholder`, `pesan_kosong`, `hanya_baca`, `tanpa_label` | Urutan dan tampilan |
+
+### `dashboard_viewer`
+
+| Kunci | Isi |
+|---|---|
+| `dashboard_id` | ID dashboard di Studio (wajib) |
+| `judul`, `deskripsi`, `tanpa_judul` | Teks pembuka; `tanpa_judul` = `ya` bila judul sudah ada di External Page |
+| `baris_awal` | 10, 20, 50, atau 100 |
+| `filter_periode`, `periode_awal` | `tidak` untuk menyembunyikan filter waktu; pilihan awal mis. `bulan_ini` |
+| `param_dari`, `param_sampai` | Nama parameter tanggal (bawaan `tgl_dari`, `tgl_sampai`) |
+
+Susunan kartu dan query tetap diatur di Studio. Filter waktu dikirim ke setiap question; query memakainya lewat blok opsional, misalnya:
+
+```sql
+[[AND c.start_time_ >= CAST({{tgl_dari}} AS date)]] [[AND c.start_time_ < CAST({{tgl_sampai}} AS date) + 1]]
+```
+
+`history_viewer` dan `table_preset_builder` tidak memerlukan konfigurasi.
+
+## Pengembangan
+
+Perlu Node.js 24.
 
 ```bash
 npm install
-npm run build   # webpack -> docs/ + postbuild templates/.nojekyll
+npm run dev        # http://localhost:3099, pratinjau semua komponen dengan data rekaan
+npm run periksa    # pemeriksaan tipe dan uji logika (uji/)
+npm run build      # hasil ke docs/
 ```
 
-**Pengaturan GitHub Pages (sekali saja):**
-- Settings → Pages → Build and deployment → **Deploy from a branch**
-- Branch: `main`, folder: **`/docs`**
+Pratinjau memakai form sungguhan (react-hook-form) dan API rekaan. Tambahan di alamat: `?k=<komponen>`, `&gelap` untuk mode gelap, `&api=gagal` untuk melihat pesan saat server gagal.
 
-Dengan folder `/docs`, URL publik tetap sama: `https://hilariusperdana.github.io/innanda_mfe/remoteEntry.js`.
+```
+src/
+  mfe/               field form
+  external-pages/    halaman khusus
+  shared/            dipakai bersama:
+    konfigurasi.ts     nilai yang berbeda per workspace (ID, slug Master Data)
+    sesi.ts            token, workspace, dan mode Test/Live
+    masterdata.ts      membaca Master Data dan preset
+    laporan.ts         API laporan untuk dashboard dan pemilih data
+    tabel.ts           hitungan, potongan variabel, pencocokan Excel
+    angka.ts           membaca angka format Indonesia
+    isi-dokumen.ts     mengisi template Word
+    tema.ts            warna, tombol, kotak pesan
+  pratinjau/         halaman contoh lokal
+templates/           template Word; dibuat ulang dengan `npm run template`
+scripts/rilis.mjs    merapikan docs/ setelah build
+uji/                 uji logika
+docs/                hasil build, jangan diedit manual
+```
 
-Jangan edit isi `docs/` manual — selalu generate dari `npm run build`.
+### Menambah komponen
 
-## Konvensi penamaan
-- File komponen: `PascalCase.tsx`
-- Expose / `component_name`: `snake_case`
-- MFE form di `src/mfe/`, external page di `src/external-pages/`
-- File docx template di `templates/`
+1. Buat file di `src/mfe/` atau `src/external-pages/` dengan default export. Props yang diterima: `item` (konfigurasi field), `props.form` (form), dan `alurkerjaParams` (token, workspace).
+2. Daftarkan di `exposes` pada `webpack.config.js`, nama `snake_case`.
+3. Tambahkan ke `src/pratinjau/index.jsx` supaya bisa dilihat lokal.
+4. Pakai `WARNA`, `tombol()`, dan `kotakPesan()` dari `shared/tema.ts`, serta `ambilApi()` dari `shared/sesi.ts`.
 
-## Catatan
-- Folder `addons/innanda-opname-table/` tetap ada untuk kebutuhan metadata/addon publish (`index.json`, `views/dist`). Jika ada komponen baru, sinkronkan `views/dist` bila jalur addon publish masih dipakai.
-- Riwayat git lama berisi chunk build lama; build baru ke `docs/` sudah bersih dan hanya berisi chunk aktif.
+### Warna
+
+Biru mengikuti warna resmi AlurKerja: `#226ABE`, `#297FE4`, `#3F97FF`, `#EDF9FF`. Permukaan, teks, dan garis mengikuti tema App, termasuk mode gelap. Semua warna diatur di `src/shared/tema.ts`; jangan menulis kode warna di komponen. Urutan warna grafik sudah diuji untuk buta warna, jadi uji ulang bila diganti.
+
+## Rilis
+
+```bash
+npm run periksa
+npm run build
+git add -A && git commit -m "..."
+git push origin main
+```
+
+GitHub Pages menyajikan versi baru dalam 1–2 menit. Semua form di AlurKerja memakai alamat yang sama, jadi perubahan langsung berlaku tanpa deploy ulang BPMN.
+
+- Cache `remoteEntry.js` bertahan sekitar 10 menit. Karena itu `docs/` menyimpan berkas dari 3 rilis terakhir (`docs/rilis.json`), supaya form yang memakai cache lama tetap termuat.
+- Untuk kembali ke versi sebelumnya: `git revert` commit rilisnya, lalu push.
+
+## Pindah workspace atau hosting
+
+1. Tambahkan workspace baru di `src/shared/konfigurasi.ts`: ID workspace, slug Master Preset, dan slug Master Template Dokumen.
+2. Sesuaikan `optionsMaster` di preset, karena slug Master Data berbeda di tiap workspace.
+3. Bila hosting berganti, ubah `url` dan `mfe_url` di form dan External Page, serta `template_url` di Master Template Dokumen. Template bawaan mengikuti lokasi `remoteEntry.js` secara otomatis.
+
+## Keamanan
+
+- Data diambil dengan token pengguna yang sedang login, jadi hak akses mengikuti AlurKerja. Token tidak disimpan atau dicatat.
+- Repo ini publik. Jangan menulis token, kata sandi, email, atau data asli di kode, contoh, maupun pesan commit.
+- Komponen berjalan dengan akses pengguna, jadi siapa pun yang bisa push ke `main` ikut menentukan kode yang berjalan di AlurKerja. Untuk production, gunakan hosting dan repo milik Javan.
+
+## Batasan yang diketahui
+
+- API laporan (`/api/v1/report/...`) adalah API yang dipakai App sendiri dan belum didokumentasikan, jadi bisa berubah.
+- Proses dengan cabang paralel hanya menampilkan satu langkah terakhir di halaman riwayat.
+- Folder `addons/innanda-opname-table/` (metadata addon) tidak ada di repo ini. Bila jalur addon masih dipakai, samakan `views/dist`-nya dengan `docs/`.

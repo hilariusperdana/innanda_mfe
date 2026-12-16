@@ -1,0 +1,93 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { parseNumber } from "../src/shared/angka.ts";
+import { bacaTabel, cocokkanPreset, computeRow, createEmptyRow, evalFormula, gabungPotongan, isiDariExcel, periksaTabel, potongIsi, totalGrup, variabelPotongan } from "../src/shared/tabel.ts";
+import { barisItem, isiXmlWord, nomorDokumen } from "../src/shared/isi-dokumen.ts";
+
+test("parseNumber membaca penulisan angka Indonesia", () => {
+  const kasus = { "1.250.000": 1250000, "12.500": 12500, "12.500,50": 12500.5, "1,250,000": 1250000, "1,250.75": 1250.75, "12,5": 12.5, "2.5": 2.5, "0.125": 0.125, "Rp 5.000,-": 5000, "Rp. 1.250.000": 1250000, "-Rp 2.000": -2000, "(1.250)": -1250, "-3,5": -3.5, "950": 950, "12 pcs": 12, "-": 0, "": 0, "abc": 0 };
+  for (const [teks, n] of Object.entries(kasus)) assert.equal(parseNumber(teks), n, teks);
+  assert.equal(parseNumber(1.25), 1.25);
+  assert.equal(parseNumber(null), 0);
+  assert.equal(parseNumber(NaN), 0);
+});
+
+const BOQ = { columns: [{ key: "d", label: "DESIGNATOR", type: "text", required: true }, { key: "u", label: "URAIAN", type: "text", required: true }, { key: "s", label: "SATUAN", type: "select", options: ["Pcs"] }], dynamicGroup: { groupLabel: "Volume", defaultColumns: ["A"] } };
+const PO = { columns: [...BOQ.columns.map((c) => ({ ...c, readOnly: true })), { key: "permintaan", label: "Permintaan", type: "number", readOnly: true }, { key: "vendor", label: "Vendor", type: "select", options: ["V1"] }, { key: "unit_price", label: "Harga", type: "number" }, { key: "amount", label: "Amount", type: "formula", formula: "permintaan * unit_price" }], dynamicGroup: BOQ.dynamicGroup };
+
+test("rumus, status, dan total grup", () => {
+  assert.equal(evalFormula("(a + b) * 2 - c / 4", { a: 1, b: 2, c: 8 }, 0), 4);
+  assert.equal(evalFormula("SUM_GROUP * 3", {}, 5), 15);
+  assert.equal(evalFormula("a / 0", { a: 1 }, 0), 0);
+  const b = computeRow({ sj: 10, op: "8" }, [{ key: "sj", type: "number" }, { key: "op", type: "number" }, { key: "sl", type: "formula", formula: "sj - op" }, { key: "st", type: "status", statusField: "sl" }], 0);
+  assert.equal(b.sl, 2);
+  assert.equal(b.st, "Tidak Sesuai");
+});
+
+test("pilihan yang belum diisi tidak diam-diam memakai pilihan pertama", () => {
+  assert.equal(createEmptyRow([{ key: "v", type: "select", options: ["V1"], required: true }], 0).v, "");
+  assert.equal(createEmptyRow([{ key: "v", type: "select", options: ["V1"], optionsMaster: "x:y" }], 0).v, "");
+  assert.equal(createEmptyRow([{ key: "s", type: "select", options: ["Pcs"] }], 0).s, "Pcs");
+  assert.equal("vendor" in computeRow({ d: "X" }, PO.columns, 1), false);
+});
+
+test("tabel wajib: kosong dan kolom wajib kosong ditolak, kolom terkunci dilewati", () => {
+  assert.match(periksaTabel([], BOQ.columns, BOQ, true), /Minimal 1 baris/);
+  assert.match(periksaTabel([{ d: "X", u: "" }], BOQ.columns, BOQ, true), /\(URAIAN\)/);
+  assert.equal(periksaTabel([{ d: "X", u: "Y" }], BOQ.columns, BOQ, true), null);
+  assert.equal(periksaTabel([{ d: "", u: "" }], PO.columns, PO, true), null);
+  assert.equal(periksaTabel([], BOQ.columns, BOQ, false), null);
+});
+
+test("isi panjang dipotong lalu disatukan kembali utuh", () => {
+  const payload = { g: ["A"], r: Array.from({ length: 120 }, (_, i) => ({ d: `KBL-${i}`, u: "Kabel udara 24 core dan aksesori", s: "Pcs", _g: [i] })) };
+  const { chunks, serialized } = potongIsi(payload);
+  assert.ok(chunks.length > 1 && chunks.every((c) => c.length <= 3600));
+  const vars = { t: chunks[0], t_chunks: chunks.length, ...Object.fromEntries(chunks.slice(1).map((c, i) => [`t_${i + 2}`, c])), filePO_1: "x" };
+  assert.equal(gabungPotongan(vars, "t"), serialized);
+  assert.equal(bacaTabel(gabungPotongan(vars, "t")).r.length, 120);
+  assert.deepEqual(Object.keys(vars).filter((k) => variabelPotongan(k, vars)), ["t_chunks", ...chunks.slice(1).map((_, i) => `t_${i + 2}`)]);
+});
+
+test("bacaTabel mengenali format lama dan baru, menolak yang bukan tabel", () => {
+  assert.equal(totalGrup(bacaTabel('{"g":["A","B"],"r":[{"d":"x","_g":[2,3]}]}').r[0]), 5);
+  const lama = bacaTabel('{"l":["A","B"],"r":[{"d":"x","u":"y","s":"Pcs","v":[4,1]}]}');
+  assert.deepEqual(lama.g, ["A", "B"]);
+  assert.equal(totalGrup(lama.r[0]), 5);
+  assert.equal(bacaTabel('["a","b"]'), null);
+  assert.equal(bacaTabel("[Admin] catatan"), null);
+  assert.equal(bacaTabel('{"r":[]}'), null);
+});
+
+test("preset dicocokkan dari kunci kolom tabel", () => {
+  const presets = { boq: BOQ, po: PO };
+  assert.equal(cocokkanPreset(bacaTabel('{"g":["A"],"r":[{"d":"x","u":"y","s":"Pcs","_g":[1]}]}'), presets), BOQ);
+  assert.equal(cocokkanPreset(bacaTabel('{"g":["A"],"r":[{"d":"x","permintaan":1,"_g":[1]}]}'), presets), PO);
+  assert.equal(cocokkanPreset(bacaTabel('{"r":[{"lain":"x"}]}'), presets), null);
+});
+
+test("Excel hanya mengisi kolom terbuka, baris lain dan kolom terkunci utuh", () => {
+  const rows = [{ d: "OTB 24", u: "Kotak", _g: [3], vendor: "" }, { d: "KBL", u: "Kabel", _g: [9], vendor: "" }, { d: "KBL", u: "Kabel", _g: [1], vendor: "" }];
+  const h = isiDariExcel(rows, [{ d: "kbl ", u: "KABEL", vendor: "V1" }, { d: "KBL", u: "Kabel", vendor: "V2" }, { d: "ASING", u: "?", vendor: "V9" }], ["d", "u"], ["vendor"]);
+  assert.deepEqual(h.rows.map((r) => r.vendor), ["", "V1", "V2"]);
+  assert.deepEqual(h.rows[1], { d: "KBL", u: "Kabel", _g: [9], vendor: "V1" });
+  assert.equal(h.diperbarui, 2);
+  assert.deepEqual(h.tidakCocok, ["ASING / ?"]);
+});
+
+const teks = (xml) => xml.replace(/<[^>]+>/g, "|").replace(/\|+/g, "|");
+
+test("dokumen: baris item diulang, nama variabel form dikenali, kosong ditulis strip", () => {
+  const xml = "<w:p><w:t>${po_</w:t></w:r><w:r><w:t>id}</w:t></w:p><w:p><w:t>{{vendor}} ${grand_total_po} ${tanggal_po}</w:t></w:p><w:tbl><w:tr><w:tc>No</w:tc></w:tr><w:tr ><w:tc>${no}</w:tc><w:tc>${uraian}</w:tc><w:tc>${qty}</w:tc><w:tc>${subtotal}</w:tc></w:tr></w:tbl>";
+  const vars = { po_id: "PO/001", vendor: "CV A & B", grandTotal: "1250000", dokumenBOQVendor: JSON.stringify({ g: ["A"], r: [{ d: "OTB", u: "Kotak <24>", s: "Pcs", _g: [3], permintaan: 2, unit_price: 500, amount: 1000 }, { d: "KBL", u: "Kabel", s: "Meter", _g: [450] }, { d: "", u: "" }] }) };
+  const h = isiXmlWord(xml, vars, barisItem(vars));
+  const t = teks(h.xml);
+  assert.match(t, /\|PO\/001\|/);
+  assert.match(t, /CV A &amp; B 1\.250\.000 -/);
+  assert.match(t, /\|1\|Kotak &lt;24&gt;\|2\|1\.000\|2\|Kabel\|450\|-\|/);
+  assert.equal((h.xml.match(/<w:tr/g) || []).length, 3);
+  assert.deepEqual(h.kosong.sort(), ["subtotal", "tanggal_po"]);
+  assert.ok(!/DEMO|DUMMY/i.test(h.xml));
+  assert.equal(nomorDokumen("PO", vars), "PO_001");
+  assert.equal(nomorDokumen("INVOICE", {}), "Tanpa-Nomor");
+});

@@ -1,20 +1,30 @@
-import React, { useEffect, useMemo, useState } from "react";
-import PizZip from "pizzip";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import type { DynamicColumnDef, DynamicTableConfig } from "../shared/types/tabel";
+import { parseNumber } from "../shared/angka";
+import { buatDokumen, unduhBlob } from "../shared/dokumen";
+import { judulPenanda } from "../shared/isi-dokumen";
+import { bacaPreset } from "../shared/masterdata";
+import { ambilApi, modeLingkungan, slugWorkspace } from "../shared/sesi";
+import { bacaTabel, cocokkanPreset, gabungPotongan, kosong, totalGrup, variabelPotongan, type TabelTersimpan } from "../shared/tabel";
+import { HURUF, kotakPesan, lencana, tombol, WARNA } from "../shared/tema";
+import { useSesi } from "../shared/useSesi";
+
+type Status = "Completed" | "Active";
 
 interface HistoryRecord {
   instance_id: string;
   process_key: string;
   process_name: string;
-  status: "Completed" | "Active";
+  status: Status;
   requester: string;
   started_at: string;
   completed_at?: string;
-  current_step?: string;
+  langkah: string;
+  petugas: string;
   variables: Record<string, any>;
 }
 
-const SNAPSHOT_URL = "https://hilariusperdana.github.io/innanda_mfe/history_snapshot.json";
-const TPL_BASE_URL = "https://hilariusperdana.github.io/innanda_mfe/templates";
+const LABEL_STATUS: Record<Status, string> = { Completed: "Selesai", Active: "Berjalan" };
 
 // Hide noisy technical variables from business summary
 const HIDDEN_KEYS = new Set([
@@ -23,10 +33,6 @@ const HIDDEN_KEYS = new Set([
   "requestor",
   "generated_doc_status",
   "generated_doc_timestamp",
-  "dokumenBOQ",
-  "tabelOpnameProject",
-  "tabelOpnameGudang",
-  "tabelRAB",
   "docGeneratorPR",
   "docGeneratorPO",
   "docGeneratorInvoice",
@@ -69,198 +75,81 @@ const NICE_LABELS: Record<string, string> = {
   selisihValid: "Selisih Valid",
   dokumen_terbit: "Dokumen Terbit",
   catatanVerifikasi: "Catatan Verifikasi",
+  dokumenBOQ: "Tabel BOQ Material",
+  dokumenBOQVendor: "Tabel Material PR / PO per Vendor",
+  tabelOpnameProject: "Tabel Opname Material Project",
+  tabelOpnameGudang: "Tabel Stock Opname Gudang",
+  tabelRAB: "Rincian RAB Material & Jasa",
 };
 
-function prettyLabel(key: string): string {
-  if (NICE_LABELS[key]) return NICE_LABELS[key];
-  return key
-    .replace(/_/g, " ")
-    .replace(/([a-z])([A-Z])/g, "$1 $2")
-    .replace(/^./, (c) => c.toUpperCase());
-}
+const prettyLabel = (key: string): string =>
+  NICE_LABELS[key] || key.replace(/_/g, " ").replace(/([a-z])([A-Z])/g, "$1 $2").replace(/^./, (c) => c.toUpperCase());
 
 function prettyValue(key: string, raw: any): string {
-  if (raw === null || raw === undefined || raw === "") return "-";
+  if (kosong(raw)) return "-";
+  if (Array.isArray(raw)) return raw.map((v) => prettyValue(key, v)).join(", ") || "-";
+  if (typeof raw === "object") return String(raw.filename || raw.file_name || raw.name || raw.label || JSON.stringify(raw).slice(0, 160));
   const s = String(raw).trim();
   if (s.toLowerCase() === "true") return "Ya";
   if (s.toLowerCase() === "false") return "Tidak";
-  if (/nominal|nilai|harga|subtotal|total/i.test(key) && /^\d+(\.\d+)?$/.test(s)) {
-    return "Rp " + Number(s).toLocaleString("id-ID");
-  }
+  if (/nominal|nilai|harga|subtotal|total|budget/i.test(key) && !/volume|item|qty|persen/i.test(key) && /^\d+(\.\d+)?$/.test(s)) return `Rp ${Number(s).toLocaleString("id-ID")}`;
   return s;
 }
 
-function tryParseTable(val: any): { g?: string[]; r: Record<string, any>[] } | null {
-  if (!val) return null;
-  let obj = val;
-  if (typeof val === "string") {
-    try {
-      obj = JSON.parse(val);
-    } catch {
-      return null;
-    }
-  }
-  if (obj && typeof obj === "object" && Array.isArray(obj.r)) {
-    return obj;
-  }
-  return null;
+interface TabelBernama {
+  nama: string;
+  isi: TabelTersimpan;
 }
 
-function escapeXml(str: string): string {
-  return String(str ?? "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&apos;");
-}
+/** Semua tabel di variabel proses, dengan potongan (nama_2 … nama_10) yang sudah disatukan. */
+const daftarTabel = (vars: Record<string, any>): TabelBernama[] =>
+  Object.keys(vars || {})
+    .filter((k) => typeof vars[k] === "string" && /^\s*[[{]/.test(vars[k]) && !variabelPotongan(k, vars))
+    .map((nama) => ({ nama, isi: bacaTabel(gabungPotongan(vars, nama)) }))
+    .filter((t): t is TabelBernama => Boolean(t.isi));
 
-async function downloadFilledDocx(templateCode: string, vars: Record<string, any>) {
-  const res = await fetch(`${TPL_BASE_URL}/${templateCode}.docx`);
-  if (!res.ok) throw new Error(`Template ${templateCode}.docx tidak ditemukan`);
-  const buf = await res.arrayBuffer();
-  const zip = new PizZip(buf);
+function TabelProses({ nama, isi, presets }: TabelBernama & { presets: Record<string, DynamicTableConfig> }) {
+  const preset = useMemo(() => cocokkanPreset(isi, presets), [isi, presets]);
+  const kolom: DynamicColumnDef[] = useMemo(() => {
+    const semua = preset?.columns || [...new Set(isi.r.flatMap((b) => Object.keys(b)))].filter((k) => !k.startsWith("_")).map((k): DynamicColumnDef => ({ key: k, label: prettyLabel(k), type: "text" }));
+    // Kolom tahap berikutnya yang belum diisi siapa pun tidak perlu tampil.
+    return semua.filter((c) => c.required || isi.r.some((b) => !kosong(b[c.key]) && b[c.key] !== 0));
+  }, [preset, isi]);
+  const kiri = kolom.filter((c) => !isi.g.length || c.position !== "afterGroup");
+  const kanan = kolom.filter((c) => !kiri.includes(c));
+  const th: React.CSSProperties = { padding: "7px 8px", background: WARNA.halus, border: `1px solid ${WARNA.garis}`, fontSize: 11, fontWeight: 600, color: WARNA.teks, textAlign: "left", whiteSpace: "nowrap" };
+  const td: React.CSSProperties = { padding: "6px 8px", border: `1px solid ${WARNA.garis}`, fontSize: 12 };
+  const tdTotal: React.CSSProperties = { ...td, textAlign: "right", fontWeight: 700, background: WARNA.utamaLembut, color: WARNA.utama };
+  const angka = (c: DynamicColumnDef) => c.type === "number" || c.type === "formula";
 
-  const ctx: Record<string, string> = {};
-  for (const [k, v] of Object.entries(vars || {})) {
-    ctx[k] = v === null || v === undefined ? "" : String(v);
-  }
-  ctx.generated_doc_timestamp = new Date().toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" });
-  ctx.vendor_id = ctx.vendor_id || ctx.vendor || "VND-DUMMY-1";
-  ctx.gudang_id = ctx.gudang_id || ctx.gudang || "GDG-DUMMY-1";
-  ctx.nilai_jual = ctx.nilai_jual || ctx.nominalPenagihan || ctx.nominalInvoice || "0";
-
-  const xmlTargets = Object.keys(zip.files).filter((f) => /^word\/(document|header\d*|footer\d*)\.xml$/i.test(f));
-  for (const path of xmlTargets) {
-    let xml = zip.file(path)?.asText() || "";
-    xml = xml.replace(/\{\{\s*([a-zA-Z0-9_.\-]+)\s*\}\}/g, (_, k) => escapeXml(ctx[k.trim()] ?? ""));
-    xml = xml.replace(/\$\{\s*([a-zA-Z0-9_.\-]+)\s*\}/g, (_, k) => escapeXml(ctx[k.trim()] ?? ""));
-    zip.file(path, xml);
-  }
-
-  const blob = zip.generate({
-    type: "blob",
-    mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-  });
-  const idTag = (ctx.po_id || ctx.pr_id || ctx.no_invoice || ctx.project_id || "DOC").replace(/[^A-Za-z0-9_-]+/g, "_");
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `${templateCode}_${idTag}.docx`;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
-function RenderMfeTable({ title, payload }: { title: string; payload: { g?: string[]; r: Record<string, any>[] } }) {
-  const rows = payload.r || [];
-  if (rows.length === 0) return null;
-
-  const isBoq = Array.isArray(payload.g) && payload.g.length > 0;
-  const isOpname = rows[0] && ("sj" in rows[0] || "op" in rows[0]);
-  const isRab = rows[0] && ("item" in rows[0] && "harga" in rows[0]);
-
-  const thS: React.CSSProperties = { padding: "7px 8px", background: "#f1f5f9", border: "1px solid #cbd5e1", fontSize: 11, fontWeight: 700, color: "#334155", textAlign: "left" };
-  const tdS: React.CSSProperties = { padding: "6px 8px", border: "1px solid #e2e8f0", fontSize: 12, color: "#0f172a" };
+  const sel = (b: Record<string, any>, c: DynamicColumnDef) => {
+    if (angka(c)) return <td key={c.key} style={{ ...td, textAlign: "right", fontWeight: c.type === "formula" ? 700 : 400 }}>{parseNumber(b[c.key]).toLocaleString("id-ID")}</td>;
+    if (c.type === "status") return <td key={c.key} style={td}><span style={lencana(b[c.key] === (c.matchText || "Sesuai") ? "ok" : "peringatan")}>{b[c.key] || "-"}</span></td>;
+    return <td key={c.key} style={td}>{kosong(b[c.key]) ? "-" : String(b[c.key])}</td>;
+  };
 
   return (
-    <div style={{ marginTop: 14 }}>
-      <div style={{ fontSize: 13, fontWeight: 700, color: "#0f172a", marginBottom: 6 }}>{title}</div>
-      <div style={{ overflowX: "auto", border: "1px solid #cbd5e1", borderRadius: 8 }}>
+    <div style={{ marginTop: 16 }}>
+      <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 6 }}>{NICE_LABELS[nama] || preset?.title || prettyLabel(nama)} <span style={{ fontWeight: 400, color: WARNA.redup }}>({isi.r.length} baris)</span></div>
+      <div style={{ overflow: "auto", maxHeight: 460, border: `1px solid ${WARNA.garis}`, borderRadius: 10 }}>
         <table style={{ width: "100%", borderCollapse: "collapse" }}>
           <thead>
-            {isBoq ? (
-              <tr>
-                <th style={{ ...thS, width: 34, textAlign: "center" }}>No</th>
-                <th style={thS}>Designator</th>
-                <th style={thS}>Uraian Material</th>
-                <th style={thS}>Satuan</th>
-                {(payload.g || []).map((g, i) => (
-                  <th key={i} style={{ ...thS, textAlign: "right" }}>{g}</th>
-                ))}
-                <th style={{ ...thS, textAlign: "right", background: "#fef9c3", color: "#854d0e" }}>Total Vol</th>
-              </tr>
-            ) : isOpname ? (
-              <tr>
-                <th style={{ ...thS, width: 34, textAlign: "center" }}>No</th>
-                <th style={thS}>Nama Material</th>
-                <th style={thS}>Satuan</th>
-                <th style={thS}>Gudang</th>
-                <th style={{ ...thS, textAlign: "right" }}>Aktual SJ</th>
-                <th style={{ ...thS, textAlign: "right" }}>Opname</th>
-                <th style={{ ...thS, textAlign: "right" }}>Selisih</th>
-                <th style={{ ...thS, textAlign: "center" }}>Status</th>
-                <th style={thS}>Keterangan</th>
-              </tr>
-            ) : isRab ? (
-              <tr>
-                <th style={{ ...thS, width: 34, textAlign: "center" }}>No</th>
-                <th style={thS}>Uraian Pekerjaan / Material</th>
-                <th style={thS}>Satuan</th>
-                <th style={{ ...thS, textAlign: "right" }}>Qty</th>
-                <th style={{ ...thS, textAlign: "right" }}>Harga Satuan</th>
-                <th style={{ ...thS, textAlign: "right", background: "#fef9c3", color: "#854d0e" }}>Subtotal</th>
-                <th style={thS}>Keterangan</th>
-              </tr>
-            ) : (
-              <tr>
-                <th style={{ ...thS, width: 34, textAlign: "center" }}>No</th>
-                {Object.keys(rows[0]).map((k) => <th key={k} style={thS}>{k}</th>)}
-              </tr>
-            )}
+            <tr>
+              <th style={{ ...th, width: 34, textAlign: "center" }}>No</th>
+              {kiri.map((c) => <th key={c.key} style={{ ...th, textAlign: angka(c) ? "right" : "left" }}>{c.label}</th>)}
+              {isi.g.map((g, i) => <th key={`g${i}`} style={{ ...th, textAlign: "right" }}>{g}</th>)}
+              {isi.g.length > 0 && <th style={{ ...th, textAlign: "right", background: WARNA.utamaLembut, color: WARNA.utama }}>{preset?.dynamicGroup?.totalLabel || "Total Volume"}</th>}
+              {kanan.map((c) => <th key={c.key} style={{ ...th, textAlign: angka(c) ? "right" : "left" }}>{c.label}</th>)}
+            </tr>
           </thead>
           <tbody>
-            {rows.map((r, idx) => (
-              <tr key={idx} style={{ background: idx % 2 === 0 ? "#fff" : "#f8fafc" }}>
-                <td style={{ ...tdS, textAlign: "center", color: "#64748b" }}>{idx + 1}</td>
-                {isBoq ? (
-                  <>
-                    <td style={tdS}><strong>{r.d}</strong></td>
-                    <td style={tdS}>{r.u}</td>
-                    <td style={tdS}>{r.s}</td>
-                    {(payload.g || []).map((_, gi) => (
-                      <td key={gi} style={{ ...tdS, textAlign: "right" }}>{Number(r[`_g${gi}`] ?? r._g?.[gi] ?? 0).toLocaleString("id-ID")}</td>
-                    ))}
-                    <td style={{ ...tdS, textAlign: "right", fontWeight: 700, background: "#fefce8", color: "#854d0e" }}>
-                      {Number(r._gt ?? 0).toLocaleString("id-ID")}
-                    </td>
-                  </>
-                ) : isOpname ? (
-                  <>
-                    <td style={tdS}><strong>{r.m}</strong></td>
-                    <td style={tdS}>{r.u}</td>
-                    <td style={tdS}>{r.g}</td>
-                    <td style={{ ...tdS, textAlign: "right" }}>{Number(r.sj ?? 0).toLocaleString("id-ID")}</td>
-                    <td style={{ ...tdS, textAlign: "right" }}>{Number(r.op ?? 0).toLocaleString("id-ID")}</td>
-                    <td style={{ ...tdS, textAlign: "right", fontWeight: 700, color: Number(r.sl ?? 0) === 0 ? "#15803d" : "#b45309" }}>
-                      {Number(r.sl ?? 0).toLocaleString("id-ID")}
-                    </td>
-                    <td style={{ ...tdS, textAlign: "center" }}>
-                      <span style={{
-                        padding: "2px 8px", borderRadius: 999, fontSize: 11, fontWeight: 600,
-                        background: r.st === "Sesuai" ? "#dcfce7" : "#fef3c7",
-                        color: r.st === "Sesuai" ? "#166534" : "#92400e",
-                      }}>
-                        {r.st || "Sesuai"}
-                      </span>
-                    </td>
-                    <td style={tdS}>{r.k || "-"}</td>
-                  </>
-                ) : isRab ? (
-                  <>
-                    <td style={tdS}><strong>{r.item}</strong></td>
-                    <td style={tdS}>{r.satuan}</td>
-                    <td style={{ ...tdS, textAlign: "right" }}>{Number(r.qty ?? 0).toLocaleString("id-ID")}</td>
-                    <td style={{ ...tdS, textAlign: "right" }}>Rp {Number(r.harga ?? 0).toLocaleString("id-ID")}</td>
-                    <td style={{ ...tdS, textAlign: "right", fontWeight: 700, background: "#fefce8", color: "#854d0e" }}>
-                      Rp {Number(r.subtotal ?? 0).toLocaleString("id-ID")}
-                    </td>
-                    <td style={tdS}>{r.ket || "-"}</td>
-                  </>
-                ) : (
-                  Object.keys(rows[0]).map((k) => <td key={k} style={tdS}>{String(r[k] ?? "-")}</td>)
-                )}
+            {isi.r.map((b, i) => (
+              <tr key={i}>
+                <td style={{ ...td, textAlign: "center", color: WARNA.redup }}>{i + 1}</td>
+                {kiri.map((c) => sel(b, c))}
+                {isi.g.map((_, gi) => <td key={`g${gi}`} style={{ ...td, textAlign: "right" }}>{parseNumber(b._g?.[gi]).toLocaleString("id-ID")}</td>)}
+                {isi.g.length > 0 && <td style={tdTotal}>{totalGrup(b).toLocaleString("id-ID")}</td>}
+                {kanan.map((c) => sel(b, c))}
               </tr>
             ))}
           </tbody>
@@ -270,126 +159,54 @@ function RenderMfeTable({ title, payload }: { title: string; payload: { g?: stri
   );
 }
 
-function parseJwtExp(jwt: string): number | null {
-  try {
-    const payload = JSON.parse(atob(jwt.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
-    const typ = String(payload?.typ || "").toLowerCase();
-    // Reject Refresh or ID tokens — only accept Bearer access tokens
-    if (typ && typ !== "bearer") return null;
-    const exp = typeof payload?.exp === "number" ? payload.exp : 0;
-    // Allow 5 min clock skew across devices
-    if (exp > 0 && exp * 1000 < Date.now() - 300000) return null;
-    return exp;
-  } catch {
-    return null;
-  }
-}
+const waktu = (t: any): string => (t ? String(t).slice(0, 16).replace("T", " ") : "");
 
-function collectValidJwts(rawProps?: any): string[] {
-  const jwtRe = /eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/g;
-  const scored = new Map<string, number>();
-  const addIfValid = (tok: string) => {
-    const exp = parseJwtExp(tok);
-    if (exp !== null) scored.set(tok, exp);
-  };
-  try {
-    if (rawProps) {
-      const propStr = JSON.stringify(rawProps, (_, v) => (typeof v === "function" ? undefined : v));
-      for (const tok of (propStr || "").match(jwtRe) || []) addIfValid(tok);
-    }
-  } catch {
-    // ignore circular refs
-  }
-  try {
-    for (const st of [window.localStorage, window.sessionStorage]) {
-      for (let i = 0; i < st.length; i++) {
-        const k = st.key(i) || "";
-        const v = st.getItem(k) || "";
-        for (const tok of v.match(jwtRe) || []) addIfValid(tok);
-      }
-    }
-    for (const tok of (document.cookie || "").match(jwtRe) || []) addIfValid(tok);
-  } catch {
-    // ignore
-  }
-  // Sort by newest exp descending so the freshest access token is tried first
-  return Array.from(scored.entries())
-    .sort((a, b) => b[1] - a[1])
-    .map(([tok]) => tok);
-}
-
-async function fetchWithSession(url: string, baseHeaders: Record<string, string>, rawProps?: any): Promise<Response> {
-  // 1. Try valid Bearer access tokens first (with x-active-tenant!)
-  const tokens = collectValidJwts(rawProps);
-  let lastRes: Response | null = null;
-  for (const tok of tokens) {
-    const res = await fetch(url, {
-      credentials: "include",
-      headers: { ...baseHeaders, Authorization: `Bearer ${tok}` },
-    });
-    if (res.status !== 401) return res;
-    lastRes = res;
-  }
-
-  // 2. Fallback to cookie-only session
-  const res = await fetch(url, { credentials: "include", headers: baseHeaders });
-  return res.status !== 401 ? res : lastRes || res;
-}
-
-function normalizeLiveList(json: any, defaultStatus: "Completed" | "Active"): HistoryRecord[] {
-  const arr =
-    (Array.isArray(json?.data?.data) ? json.data.data : null) ||
-    json?.data?.content ||
-    json?.data?.items ||
-    json?.data?.instances ||
-    json?.data?.requests ||
-    json?.content ||
-    json?.items ||
-    json?.instances ||
-    (Array.isArray(json?.data) ? json.data : Array.isArray(json) ? json : []);
-  if (!Array.isArray(arr)) return [];
+function normalizeLiveList(json: any, defaultStatus: Status): HistoryRecord[] {
+  const arr = [json?.data?.data, json?.data?.content, json?.data?.items, json?.data?.instances, json?.data, json].find(Array.isArray) || [];
   return arr
     .map((item: any): HistoryRecord | null => {
-      const id = String(item?.processInstanceId || item?.process_instance_id || item?.proc_inst_id || item?.instanceId || item?.id || "");
+      const id = String(item?.proc_inst_id || item?.processInstanceId || item?.process_instance_id || item?.id || "");
       if (!id) return null;
-      const rawVars = item?.variables || item?.process_variables || item?.processVariables || {};
-      const flatVars: Record<string, any> = {};
-      if (Array.isArray(rawVars)) {
-        rawVars.forEach((v: any) => {
-          if (v?.name) flatVars[v.name] = v.value;
-        });
-      } else if (rawVars && typeof rawVars === "object") {
-        Object.entries(rawVars).forEach(([k, v]: [string, any]) => {
-          flatVars[k] = v && typeof v === "object" && "value" in v ? v.value : v;
-        });
-      }
-      const stRaw = String(item?.state || item?.status || defaultStatus).toLowerCase();
-      const status: "Completed" | "Active" = stRaw.includes("comp") || stRaw.includes("end") || stRaw.includes("finish") ? "Completed" : "Active";
-      const pkey = item?.proc_def_key || item?.processDefinitionKey || item?.process_key || "";
-      const pname = item?.proc_def_name || item?.process_name || item?.processName || item?.processDefinitionName || pkey || "Proses";
-      const reqUser = item?.requester_name || item?.requesterName || item?.start_user_id || item?.started_by || item?.startedBy || flatVars.initiator || "User";
-      const sTime = item?.start_time || item?.startTime || item?.created_at || item?.createdAt || "";
-      const eTime = item?.end_time || item?.endTime || item?.completed_at || item?.completedAt || "";
+      const rawVars = item?.variables || {};
+      const vars: Record<string, any> = Array.isArray(rawVars)
+        ? Object.fromEntries(rawVars.filter((v: any) => v?.name).map((v: any) => [v.name, v.value]))
+        : Object.fromEntries(Object.entries(rawVars).map(([k, v]: [string, any]) => [k, v && typeof v === "object" && "value" in v ? v.value : v]));
+      const st = String(item?.state || defaultStatus).toLowerCase();
+      const status: Status = /comp|end|finish/.test(st) ? "Completed" : "Active";
+      const aktif: any[] = Array.isArray(item?.current_tasks) ? item.current_tasks : [];
+      const langkahAktif = aktif.map((t) => t?.name || t?.task_name || t?.act_name).filter(Boolean).join(", ");
+      const pkey = item?.proc_def_key || item?.processDefinitionKey || "";
       return {
         instance_id: id,
         process_key: pkey,
-        process_name: pname,
+        process_name: item?.process_name || item?.proc_def_name || pkey || "Proses",
         status,
-        requester: String(reqUser),
-        started_at: String(sTime).slice(0, 16).replace("T", " "),
-        completed_at: eTime ? String(eTime).slice(0, 16).replace("T", " ") : undefined,
-        variables: flatVars,
+        requester: String(item?.start_user_name || item?.start_user_id || vars.initiator || "-"),
+        started_at: waktu(item?.start_time),
+        completed_at: waktu(item?.end_time) || undefined,
+        langkah: status === "Active" ? langkahAktif || item?.last_task_name || item?.last_usertask_act_name || "" : item?.last_task_name || "",
+        petugas: status === "Active" ? aktif.map((t) => t?.assignee_name || t?.assignee).filter(Boolean).join(", ") || item?.last_usertask_assignee || "" : "",
+        variables: vars,
       };
     })
     .filter(Boolean) as HistoryRecord[];
 }
 
+/** Dokumen yang bisa dibuat dari suatu proses, hanya bila nomornya sudah terbit. Salinan uji memakai key asli + akhiran. */
+const dokumenProses = ({ process_key: key, variables: v }: HistoryRecord): string[] => {
+  const ada = (...nama: string[]) => nama.some((n) => !kosong(v[n]));
+  if (key.startsWith("PR03_PengadaanMaterial")) return [ada("pr_id") && "PR", ada("po_id") && "PO"].filter(Boolean) as string[];
+  return /^PR(09|13)_/.test(key) && ada("no_invoice", "nomorInvoice", "no_invoice_retensi") ? ["INVOICE"] : [];
+};
+
 export default function HistoryViewerPage(rawProps?: any) {
+  const slug = slugWorkspace(rawProps);
+  const [mode, setMode] = useState(() => modeLingkungan(slug));
   const [records, setRecords] = useState<HistoryRecord[]>([]);
-  const [serverTotals, setServerTotals] = useState<{ completed: number; active: number }>({ completed: 0, active: 0 });
+  const [serverTotals, setServerTotals] = useState({ completed: 0, active: 0 });
   const [pageIdx, setPageIdx] = useState(0);
   const [hasMore, setHasMore] = useState(false);
-  const [apiError, setApiError] = useState<string>("");
+  const [apiError, setApiError] = useState("");
   const [scope, setScope] = useState<"my" | "related">("my");
   const [showAllHistory, setShowAllHistory] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -401,510 +218,268 @@ export default function HistoryViewerPage(rawProps?: any) {
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [dlMsg, setDlMsg] = useState<string>("");
+  const [dlMsg, setDlMsg] = useState<{ jenis: "ok" | "info" | "peringatan" | "galat"; teks: string } | null>(null);
+  const [presets, setPresets] = useState<Record<string, DynamicTableConfig>>({});
+  const urutanMuat = useRef(0);
 
-  const loadData = async (activeScope: "my" | "related" = scope, pageToLoad = 0, append = false, includeCompleted = showAllHistory) => {
+  const { token, siap } = useSesi(rawProps);
+
+  // Ikuti tombol Test/Live di App tanpa perlu memuat ulang halaman.
+  useEffect(() => {
+    const t = setInterval(() => setMode(modeLingkungan(slug)), 1500);
+    return () => clearInterval(t);
+  }, [slug]);
+
+  useEffect(() => {
+    if (siap) bacaPreset(rawProps).then(setPresets, () => undefined);
+  }, [siap, token]);
+
+  const loadData = async (pageToLoad = 0) => {
+    const urutan = ++urutanMuat.current;
     setLoading(true);
     setApiError("");
-    const headers: Record<string, string> = { Accept: "application/json", "Content-Type": "application/json" };
-    const seg = (window.location.pathname || "").split("/").filter(Boolean)[0];
-    if (seg && seg !== "app" && seg !== "studio") {
-      headers["x-active-tenant"] = seg;
-    }
-    const isTest =
-      document.body?.innerText?.includes("You are in Test Mode") ||
-      window.location.href.toLowerCase().includes("test") ||
-      window.localStorage.getItem("isTestMode") === "true";
-    if (isTest) {
-      headers["x-act-env"] = "TEST";
-    }
-    const basePath = activeScope === "my" ? "/api/v1/report/my-instances" : "/api/v1/report/related-instances";
-
-    const nextBatch: HistoryRecord[] = [];
+    const basePath = `/api/v1/report/${scope === "my" ? "my" : "related"}-instances`;
+    const batch: HistoryRecord[] = [];
     const errs: string[] = [];
-    let totComp = serverTotals.completed;
-    let totAct = serverTotals.active;
-    let moreFlag = false;
+    const totals = { ...serverTotals };
+    let more = false;
 
-    const statesToFetch: Array<{ st: "ACTIVE" | "COMPLETED"; countOnly?: boolean }> = includeCompleted
-      ? [{ st: "ACTIVE" }, { st: "COMPLETED" }]
-      : [{ st: "ACTIVE" }, { st: "COMPLETED", countOnly: true }];
-
-    for (const { st, countOnly } of statesToFetch) {
-      const url = countOnly
-        ? `${basePath}?page=0&limit=1&state=${st}&show_variable=false`
-        : `${basePath}?page=${pageToLoad}&limit=50&state=${st}&order_by=start_time&order=desc&show_variable=true`;
-      try {
-        const res = await fetchWithSession(url, headers, rawProps);
-        if (res.ok) {
-          const json = await res.json();
-          const tCount = typeof json?.data?.total === "number" ? json.data.total : undefined;
-          const tPages = typeof json?.data?.total_pages === "number" ? json.data.total_pages : 1;
-          if (st === "COMPLETED" && tCount !== undefined) totComp = tCount;
-          if (st === "ACTIVE" && tCount !== undefined) totAct = tCount;
-          if (!countOnly && pageToLoad + 1 < tPages) moreFlag = true;
-
-          if (!countOnly) {
-            const parsed = normalizeLiveList(json, st === "COMPLETED" ? "Completed" : "Active");
-            nextBatch.push(...parsed);
+    await Promise.all(
+      (["ACTIVE", "COMPLETED"] as const).map(async (st) => {
+        const countOnly = st === "COMPLETED" && !showAllHistory;
+        const q = countOnly ? "page=0&limit=1&show_variable=false" : `page=${pageToLoad}&limit=50&order_by=start_time&order=desc&show_variable=true`;
+        try {
+          const res = await ambilApi(`${basePath}?${q}&state=${st}`, { headers: { "x-act-env": mode } }, rawProps);
+          if (!res.ok) {
+            if (!countOnly) errs.push(res.status === 401 ? "sesi sudah berakhir, muat ulang halaman" : `HTTP ${res.status}`);
+            return;
           }
-        } else if (!countOnly) {
-          errs.push(`${st}: HTTP ${res.status}`);
+          const json = await res.json();
+          if (typeof json?.data?.total === "number") totals[st === "ACTIVE" ? "active" : "completed"] = json.data.total;
+          if (countOnly) return;
+          if (pageToLoad + 1 < (json?.data?.total_pages || 1)) more = true;
+          batch.push(...normalizeLiveList(json, st === "COMPLETED" ? "Completed" : "Active"));
+        } catch {
+          if (!countOnly) errs.push("server tidak dapat dihubungi");
         }
-      } catch (e: any) {
-        if (!countOnly) errs.push(`${st}: ${e?.message || "Network error"}`);
-      }
-    }
+      })
+    );
+    if (urutan !== urutanMuat.current) return; // sudah ada permintaan yang lebih baru
 
-    setServerTotals({ completed: totComp, active: totAct });
+    batch.sort((a, b) => b.started_at.localeCompare(a.started_at));
+    const dasar = pageToLoad > 0 ? records : [];
+    const ada = new Set(dasar.map((r) => r.instance_id));
+    const gabungan = [...dasar, ...batch.filter((r) => !ada.has(r.instance_id))];
+    setServerTotals(totals);
     setPageIdx(pageToLoad);
-    setHasMore(moreFlag);
-
-    setRecords((prev) => {
-      const merged = append ? [...prev] : [];
-      const seen = new Set(merged.map((x) => x.instance_id));
-      for (const rec of nextBatch) {
-        if (!seen.has(rec.instance_id)) {
-          seen.add(rec.instance_id);
-          merged.push(rec);
-        }
-      }
-      if (!append) {
-        setSelectedId(merged.length > 0 ? merged[0].instance_id : null);
-      }
-      return merged;
-    });
-
-    if (errs.length > 0 && nextBatch.length === 0 && !append) {
-      setApiError(`Gagal memuat API Live (${basePath}) — ${errs.join(" | ")}`);
-    }
+    setHasMore(more);
+    setRecords(gabungan);
+    if (pageToLoad === 0) setSelectedId((id) => (gabungan.some((r) => r.instance_id === id) ? id : gabungan[0]?.instance_id ?? null));
+    if (errs.length > 0 && batch.length === 0) setApiError(`Data riwayat gagal dimuat: ${[...new Set(errs)].join("; ")}.`);
     setLoading(false);
   };
 
   useEffect(() => {
-    loadData(scope, 0, false, showAllHistory);
-  }, [scope, showAllHistory]);
+    if (siap) loadData(0);
+  }, [scope, showAllHistory, mode, siap, token]);
 
-  const processList = useMemo(() => {
-    const s = new Set<string>();
-    records.forEach((r) => s.add(r.process_name));
-    return Array.from(s).sort();
-  }, [records]);
+  const processList = useMemo(() => [...new Set(records.map((r) => r.process_name))].sort(), [records]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return records.filter((r) => {
       if (procFilter !== "ALL" && r.process_name !== procFilter) return false;
       if (statusFilter !== "ALL" && r.status !== statusFilter) return false;
-      const recDate = (r.started_at || "").slice(0, 10); // YYYY-MM-DD
-      if (dateMode === "single" && singleDate) {
-        if (recDate !== singleDate) return false;
-      } else if (dateMode === "range") {
-        if (dateFrom && recDate && recDate < dateFrom) return false;
-        if (dateTo && recDate && recDate > dateTo) return false;
-        if ((dateFrom || dateTo) && !recDate) return false;
-      }
-      if (!q) return true;
-      const hay = `${r.instance_id} ${r.process_name} ${JSON.stringify(r.variables)}`.toLowerCase();
-      return hay.includes(q);
+      const recDate = r.started_at.slice(0, 10); // YYYY-MM-DD
+      if (dateMode === "single" && singleDate && recDate !== singleDate) return false;
+      if (dateMode === "range" && ((dateFrom && recDate < dateFrom) || (dateTo && recDate > dateTo))) return false;
+      return !q || `${r.instance_id} ${r.process_name} ${r.langkah} ${r.requester} ${JSON.stringify(r.variables)}`.toLowerCase().includes(q);
     });
   }, [records, search, procFilter, statusFilter, dateMode, singleDate, dateFrom, dateTo]);
 
-  const selected = useMemo(
-    () => filtered.find((r) => r.instance_id === selectedId) || filtered[0] || null,
-    [filtered, selectedId]
-  );
-
-  const stats = useMemo(() => {
-    const completed = serverTotals.completed || records.filter((r) => r.status === "Completed").length;
-    const active = serverTotals.active || records.filter((r) => r.status === "Active").length;
-    const withTable = records.filter((r) =>
-      Boolean(r.variables?.dokumenBOQ || r.variables?.tabelOpnameProject || r.variables?.tabelOpnameGudang || r.variables?.tabelRAB)
-    ).length;
-    return { total: completed + active, completed, active, withTable };
-  }, [records, serverTotals]);
+  const selected = useMemo(() => filtered.find((r) => r.instance_id === selectedId) || filtered[0] || null, [filtered, selectedId]);
+  const tabel = useMemo(() => (selected ? daftarTabel(selected.variables) : []), [selected]);
+  const dimuat = showAllHistory ? serverTotals.completed + serverTotals.active : serverTotals.active;
 
   const handleDocDownload = async (code: string) => {
     if (!selected) return;
-    setDlMsg(`Menyiapkan ${code}.docx...`);
+    setDlMsg({ jenis: "info", teks: `Menyiapkan dokumen ${code}…` });
     try {
-      await downloadFilledDocx(code, selected.variables);
-      setDlMsg(`Dokumen ${code} berhasil diunduh!`);
+      const d = await buatDokumen(code, selected.variables, rawProps);
+      unduhBlob(d.blob, d.namaBerkas);
+      setDlMsg(d.kosong.length ? { jenis: "peringatan", teks: `${d.namaBerkas} diunduh. Belum ada data untuk: ${[...new Set(d.kosong.map(judulPenanda))].join(", ")}.` } : { jenis: "ok", teks: `${d.namaBerkas} diunduh.` });
     } catch (err: any) {
-      setDlMsg(err?.message || "Gagal mengunduh dokumen");
+      setDlMsg({ jenis: "galat", teks: err?.message || "Dokumen gagal dibuat." });
     }
   };
 
-  const AK = {
-    primary: "#0070f3",
-    primarySoft: "#eff6ff",
-    text: "#111827",
-    textSecondary: "#4b5563",
-    textMuted: "#6b7280",
-    border: "#e5e7eb",
-    borderInput: "#d1d5db",
-    bgSubtle: "#f9fafb",
-    bgCard: "#ffffff",
-    green: "#16a34a",
-    greenSoft: "#f0fdf4",
-    greenBorder: "#bbf7d0",
-  };
-
-  const inpS: React.CSSProperties = {
-    height: 36,
-    boxSizing: "border-box",
-    padding: "0 12px",
-    fontSize: 13,
-    border: `1px solid ${AK.borderInput}`,
-    borderRadius: 10,
-    background: AK.bgCard,
-    color: AK.text,
-    outline: "none",
-  };
-
-  const btnPillSecondary: React.CSSProperties = {
-    display: "inline-flex",
-    alignItems: "center",
-    gap: 6,
-    height: 36,
-    padding: "0 16px",
-    fontSize: 12.5,
-    fontWeight: 500,
-    background: AK.bgCard,
-    color: AK.text,
-    border: `1px solid ${AK.borderInput}`,
-    borderRadius: 9999,
-    cursor: "pointer",
-    whiteSpace: "nowrap",
-  };
-
-  const btnPillPrimary: React.CSSProperties = {
-    display: "inline-flex",
-    alignItems: "center",
-    gap: 6,
-    height: 36,
-    padding: "0 18px",
-    fontSize: 12.5,
-    fontWeight: 600,
-    background: AK.primary,
-    color: "#ffffff",
-    border: "none",
-    borderRadius: 9999,
-    cursor: "pointer",
-    whiteSpace: "nowrap",
-  };
+  const inpS: React.CSSProperties = { height: 36, boxSizing: "border-box", padding: "0 12px", fontSize: 13, fontFamily: "inherit", border: `1px solid ${WARNA.garis}`, borderRadius: 10, background: WARNA.kartu, color: WARNA.teks };
+  const segmen = (aktif: boolean): React.CSSProperties => ({
+    padding: "6px 15px", borderRadius: 9999, border: "none", fontSize: 12.5, fontWeight: 600, fontFamily: "inherit", cursor: "pointer",
+    background: aktif ? WARNA.kartu : "transparent", color: aktif ? WARNA.utama : WARNA.redup, boxShadow: aktif ? "0 1px 3px rgba(0,0,0,.1)" : "none",
+  });
+  const adaSaringan = Boolean(search) || procFilter !== "ALL" || statusFilter !== "ALL" || dateMode !== "all";
 
   return (
-    <div style={{ fontFamily: "Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif", color: AK.text, width: "100%", maxWidth: "100%", boxSizing: "border-box" }}>
-      <div style={{ border: `1px solid ${AK.border}`, borderRadius: 16, background: AK.bgCard, overflow: "hidden" }}>
-        {/* Top Action Toolbar (Native AlurKerja v2 Style — no duplicate H2 title) */}
-        <div
-          style={{
-            display: "flex",
-            flexWrap: "wrap",
-            justifyContent: "space-between",
-            alignItems: "center",
-            gap: 10,
-            padding: "14px 18px",
-            borderBottom: `1px solid ${AK.border}`,
-            background: AK.bgSubtle,
-          }}
-        >
-          {/* Left: Pill Segmented Scope Switcher */}
+    <div className="inn-mfe" style={{ fontFamily: HURUF, color: WARNA.teks, width: "100%", maxWidth: "100%", boxSizing: "border-box" }}>
+      <div style={{ border: `1px solid ${WARNA.garis}`, borderRadius: 16, background: WARNA.kartu, overflow: "hidden" }}>
+        <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 10, padding: "14px 18px", borderBottom: `1px solid ${WARNA.garis}` }}>
           <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-            <div style={{ display: "inline-flex", background: "#e5e7eb", padding: 3, borderRadius: 9999, gap: 2 }}>
-              <button
-                type="button"
-                onClick={() => setScope("my")}
-                style={{
-                  padding: "6px 15px",
-                  borderRadius: 9999,
-                  border: "none",
-                  fontSize: 12.5,
-                  fontWeight: 600,
-                  cursor: "pointer",
-                  background: scope === "my" ? "#ffffff" : "transparent",
-                  color: scope === "my" ? AK.text : AK.textSecondary,
-                  boxShadow: scope === "my" ? "0 1px 3px rgba(0,0,0,0.08)" : "none",
-                }}
-              >
-                My Requests
-              </button>
-              <button
-                type="button"
-                onClick={() => setScope("related")}
-                style={{
-                  padding: "6px 15px",
-                  borderRadius: 9999,
-                  border: "none",
-                  fontSize: 12.5,
-                  fontWeight: 600,
-                  cursor: "pointer",
-                  background: scope === "related" ? "#ffffff" : "transparent",
-                  color: scope === "related" ? AK.text : AK.textSecondary,
-                  boxShadow: scope === "related" ? "0 1px 3px rgba(0,0,0,0.08)" : "none",
-                }}
-              >
-                Related Requests
-              </button>
+            <div style={{ display: "inline-flex", background: WARNA.halus, padding: 3, borderRadius: 9999, gap: 2 }}>
+              <button type="button" aria-pressed={scope === "my"} onClick={() => setScope("my")} style={segmen(scope === "my")}>My Requests</button>
+              <button type="button" aria-pressed={scope === "related"} onClick={() => setScope("related")} style={segmen(scope === "related")}>Related Requests</button>
             </div>
-            <span
-              style={{
-                fontSize: 11.5,
-                fontWeight: 600,
-                padding: "4px 11px",
-                borderRadius: 9999,
-                background: apiError ? "#fef2f2" : AK.greenSoft,
-                color: apiError ? "#b91c1c" : "#166534",
-                border: `1px solid ${apiError ? "#fecaca" : AK.greenBorder}`,
-              }}
-            >
-              {apiError ? "● API Error" : "● Live API"}
-            </span>
+            <span style={lencana(mode === "TEST" ? "peringatan" : "ok")}>{mode === "TEST" ? "Data uji (Test)" : "Data Live"}</span>
           </div>
-
-          {/* Right: Pill Action Buttons */}
           <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-            <button
-              type="button"
-              onClick={() => {
-                setShowAllHistory((prev) => !prev);
-                setStatusFilter("ALL");
-              }}
-              style={{
-                ...btnPillSecondary,
-                borderColor: showAllHistory ? AK.primary : AK.borderInput,
-                background: showAllHistory ? AK.primarySoft : AK.bgCard,
-                color: showAllHistory ? AK.primary : AK.text,
-              }}
-            >
-              {showAllHistory ? "Tampilkan Aktif Saja" : `Lihat Semua History (${stats.total})`}
+            <button type="button" aria-pressed={showAllHistory} onClick={() => { setShowAllHistory((v) => !v); setStatusFilter("ALL"); }} style={tombol(showAllHistory ? "lembut" : "biasa", "halaman")}>
+              {showAllHistory ? "Tampilkan yang berjalan saja" : `Lihat semua riwayat (${serverTotals.completed + serverTotals.active})`}
             </button>
-            <button
-              type="button"
-              onClick={() => loadData(scope, 0, false, showAllHistory)}
-              style={btnPillPrimary}
-            >
-              Refresh
-            </button>
+            <button type="button" onClick={() => loadData(0)} style={tombol("utama", "halaman")}>Perbarui</button>
           </div>
         </div>
 
         <div style={{ padding: 16 }}>
-          {/* API Error Banner (if any) */}
-          {apiError && (
-            <div style={{ marginBottom: 14, padding: "10px 14px", borderRadius: 12, background: "#fef2f2", border: "1px solid #fecaca", color: "#b91c1c", fontSize: 12.5 }}>
-              {apiError}
-            </div>
-          )}
+          {apiError && <div role="alert" style={{ ...kotakPesan("galat"), marginBottom: 14 }}>{apiError}</div>}
 
-          {/* Neutral AlurKerja KPI Cards */}
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 10, marginBottom: 14 }}>
             {[
-              { label: "Total Transaksi", val: stats.total, dot: AK.primary },
-              { label: "Selesai (Completed)", val: stats.completed, dot: AK.green },
-              { label: "Berjalan (Active)", val: stats.active, dot: "#d97706" },
-              { label: "Memuat Tabel MFE", val: stats.withTable, dot: "#7c3aed" },
+              { label: "Total transaksi", val: serverTotals.completed + serverTotals.active, dot: WARNA.seri1 },
+              { label: "Selesai", val: serverTotals.completed, dot: WARNA.seri4 },
+              { label: "Berjalan", val: serverTotals.active, dot: WARNA.seri2 },
             ].map((k) => (
-              <div key={k.label} style={{ background: AK.bgSubtle, border: `1px solid ${AK.border}`, borderRadius: 12, padding: "12px 14px" }}>
-                <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, fontWeight: 500, color: AK.textSecondary }}>
+              <div key={k.label} style={{ border: `1px solid ${WARNA.garis}`, borderRadius: 12, padding: "12px 14px" }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12.5, color: WARNA.redup }}>
                   <span style={{ width: 8, height: 8, borderRadius: 9999, background: k.dot, flexShrink: 0 }} />
                   {k.label}
                 </div>
-                <div style={{ fontSize: 22, fontWeight: 700, color: AK.text, marginTop: 4 }}>{k.val}</div>
+                <div style={{ fontSize: 22, fontWeight: 600, marginTop: 4 }}>{k.val.toLocaleString("id-ID")}</div>
               </div>
             ))}
           </div>
 
-          {/* Rounded Filter Bar */}
           <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 14, alignItems: "center" }}>
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Cari ID Project, PR, PO, Invoice, Provider, atau Vendor..."
-              style={{ ...inpS, flex: "1 1 240px" }}
-            />
-            <select value={procFilter} onChange={(e) => setProcFilter(e.target.value)} style={inpS}>
-              <option value="ALL">Semua Proses ({records.length})</option>
-              {processList.map((p) => (
-                <option key={p} value={p}>{p}</option>
-              ))}
+            <input type="text" aria-label="Cari transaksi" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Cari project, PR, PO, invoice, provider, vendor, atau langkah…" style={{ ...inpS, flex: "1 1 240px" }} />
+            <select aria-label="Proses" value={procFilter} onChange={(e) => setProcFilter(e.target.value)} style={{ ...inpS, maxWidth: 260 }}>
+              <option value="ALL">Semua proses</option>
+              {processList.map((p) => <option key={p} value={p}>{p}</option>)}
             </select>
-            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} style={inpS}>
-              <option value="ALL">Semua Status</option>
-              <option value="Completed">Completed</option>
-              <option value="Active">Active</option>
-            </select>
-            <select value={dateMode} onChange={(e) => setDateMode(e.target.value as "all" | "single" | "range")} style={inpS}>
-              <option value="all">Semua Tanggal</option>
-              <option value="single">Tanggal Satuan</option>
-              <option value="range">Rentang Tanggal</option>
-            </select>
-            {dateMode === "single" && (
-              <input type="date" value={singleDate} onChange={(e) => setSingleDate(e.target.value)} style={inpS} />
+            {showAllHistory && (
+              <select aria-label="Status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} style={inpS}>
+                <option value="ALL">Semua status</option>
+                <option value="Active">Berjalan</option>
+                <option value="Completed">Selesai</option>
+              </select>
             )}
+            <select aria-label="Tanggal mulai" value={dateMode} onChange={(e) => setDateMode(e.target.value as "all" | "single" | "range")} style={inpS}>
+              <option value="all">Semua tanggal</option>
+              <option value="single">Satu tanggal</option>
+              <option value="range">Rentang tanggal</option>
+            </select>
+            {dateMode === "single" && <input type="date" aria-label="Tanggal" value={singleDate} onChange={(e) => setSingleDate(e.target.value)} style={inpS} />}
             {dateMode === "range" && (
               <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-                <input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} title="Dari Tanggal" style={inpS} />
-                <span style={{ fontSize: 12, color: AK.textMuted, fontWeight: 500 }}>s/d</span>
-                <input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} title="Sampai Tanggal" style={inpS} />
+                <input type="date" aria-label="Dari tanggal" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} style={inpS} />
+                <span style={{ fontSize: 12, color: WARNA.redup }}>s.d.</span>
+                <input type="date" aria-label="Sampai tanggal" value={dateTo} onChange={(e) => setDateTo(e.target.value)} style={inpS} />
               </div>
             )}
-            {(search || procFilter !== "ALL" || statusFilter !== "ALL" || dateMode !== "all") && (
+            {adaSaringan && (
               <button
                 type="button"
-                onClick={() => {
-                  setSearch("");
-                  setProcFilter("ALL");
-                  setStatusFilter("ALL");
-                  setDateMode("all");
-                  setSingleDate("");
-                  setDateFrom("");
-                  setDateTo("");
-                }}
-                style={btnPillSecondary}
+                onClick={() => { setSearch(""); setProcFilter("ALL"); setStatusFilter("ALL"); setDateMode("all"); setSingleDate(""); setDateFrom(""); setDateTo(""); }}
+                style={tombol("biasa", "halaman")}
               >
-                Reset Filter
+                Hapus saringan
               </button>
             )}
           </div>
 
-          {/* Main Split View */}
-          <div style={{ display: "grid", gridTemplateColumns: "minmax(270px, 320px) minmax(0, 1fr)", gap: 14, alignItems: "start" }}>
-            {/* Left List */}
-            <div style={{ background: AK.bgCard, border: `1px solid ${AK.border}`, borderRadius: 12, maxHeight: 620, overflowY: "auto" }}>
-              {loading ? (
-                <div style={{ padding: 20, fontSize: 13, color: AK.textMuted }}>Memuat riwayat proses...</div>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 14, alignItems: "flex-start" }}>
+            <div style={{ flex: "1 1 280px", minWidth: 0, border: `1px solid ${WARNA.garis}`, borderRadius: 12, maxHeight: 640, overflowY: "auto" }}>
+              {loading && records.length === 0 ? (
+                <div style={{ padding: 20, fontSize: 13, color: WARNA.redup }}>Memuat riwayat proses…</div>
               ) : filtered.length === 0 ? (
-                <div style={{ padding: 20, fontSize: 13, color: AK.textMuted }}>Tidak ada transaksi yang cocok.</div>
+                <div style={{ padding: 20, fontSize: 13, color: WARNA.redup }}>{records.length ? "Tidak ada transaksi yang cocok dengan saringan." : "Belum ada transaksi."}</div>
               ) : (
-                filtered.map((item) => {
-                  const isSel = selected?.instance_id === item.instance_id;
-                  const docId = item.variables?.po_id || item.variables?.pr_id || item.variables?.no_invoice || item.variables?.project_id || `#${item.instance_id}`;
+                filtered.map((r) => {
+                  const dipilih = selected?.instance_id === r.instance_id;
+                  const v = r.variables;
+                  const nomor = [v.po_id, v.pr_id, v.no_invoice, v.project_id, v.namaProject].find((x) => !kosong(x)) || `#${r.instance_id}`;
                   return (
-                    <div
-                      key={item.instance_id}
-                      onClick={() => { setSelectedId(item.instance_id); setDlMsg(""); }}
-                      style={{
-                        padding: "11px 14px",
-                        borderBottom: `1px solid ${AK.border}`,
-                        cursor: "pointer",
-                        background: isSel ? AK.primarySoft : AK.bgCard,
-                        borderLeft: isSel ? `3px solid ${AK.primary}` : "3px solid transparent",
-                      }}
+                    <button
+                      key={r.instance_id}
+                      type="button"
+                      aria-pressed={dipilih}
+                      onClick={() => { setSelectedId(r.instance_id); setDlMsg(null); }}
+                      style={{ display: "block", width: "100%", textAlign: "left", font: "inherit", color: "inherit", padding: "11px 14px", border: "none", borderBottom: `1px solid ${WARNA.garis}`, boxShadow: dipilih ? `inset 3px 0 0 ${WARNA.utama}` : "none", background: dipilih ? WARNA.utamaLembut : "transparent", cursor: "pointer" }}
                     >
-                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6 }}>
-                        <span style={{ fontSize: 12.5, fontWeight: 600, color: AK.text }}>{item.process_name}</span>
-                        <span style={{
-                          fontSize: 10.5, fontWeight: 600, padding: "2px 8px", borderRadius: 9999,
-                          background: item.status === "Completed" ? AK.greenSoft : "#fffbeb",
-                          color: item.status === "Completed" ? "#166534" : "#b45309",
-                          border: `1px solid ${item.status === "Completed" ? AK.greenBorder : "#fde68a"}`,
-                        }}>
-                          {item.status}
-                        </span>
-                      </div>
-                      <div style={{ fontSize: 11.5, color: isSel ? AK.primary : AK.textSecondary, marginTop: 4, fontWeight: 600 }}>{docId}</div>
-                      <div style={{ fontSize: 11, color: AK.textMuted, marginTop: 2 }}>
-                        {item.variables?.provider || item.variables?.vendor || item.variables?.jenisPermohonan || item.requester} • {item.started_at}
-                      </div>
-                    </div>
+                      <span style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6 }}>
+                        <span style={{ fontSize: 12.5, fontWeight: 600 }}>{r.process_name}</span>
+                        <span style={lencana(r.status === "Completed" ? "ok" : "peringatan")}>{LABEL_STATUS[r.status]}</span>
+                      </span>
+                      <span style={{ display: "block", fontSize: 12, fontWeight: 600, marginTop: 4, color: dipilih ? WARNA.utama : WARNA.teks }}>{String(nomor)}</span>
+                      {r.status === "Active" && r.langkah && <span style={{ display: "block", fontSize: 12, marginTop: 2 }}>Di: {r.langkah}</span>}
+                      <span style={{ display: "block", fontSize: 11.5, color: WARNA.redup, marginTop: 2 }}>{r.requester} · {r.started_at}</span>
+                    </button>
                   );
                 })
               )}
-              {hasMore && !loading && (
-                <div style={{ padding: 10, textAlign: "center", borderTop: `1px solid ${AK.border}` }}>
-                  <button
-                    type="button"
-                    onClick={() => loadData(scope, pageIdx + 1, true, showAllHistory)}
-                    style={{ ...btnPillSecondary, width: "100%", justifyContent: "center" }}
-                  >
-                    Muat Lebih Banyak ({records.length} / {showAllHistory ? stats.total : stats.active})
+              {hasMore && (
+                <div style={{ padding: 10 }}>
+                  <button type="button" disabled={loading} onClick={() => loadData(pageIdx + 1)} style={{ ...tombol("biasa", "halaman"), width: "100%", justifyContent: "center" }}>
+                    {loading ? "Memuat…" : `Muat lebih banyak (${records.length} dari ${dimuat})`}
                   </button>
                 </div>
               )}
             </div>
 
-            {/* Right Detail Panel */}
-            <div style={{ background: AK.bgCard, border: `1px solid ${AK.border}`, borderRadius: 12, padding: 18, minHeight: 420, minWidth: 0 }}>
+            <div style={{ flex: "999 1 440px", border: `1px solid ${WARNA.garis}`, borderRadius: 12, padding: 18, minHeight: 420, minWidth: 0, boxSizing: "border-box" }}>
               {!selected ? (
-                <div style={{ color: AK.textMuted, fontSize: 13 }}>Pilih transaksi di sebelah kiri untuk melihat detail lengkap &amp; tabelnya.</div>
+                <div style={{ color: WARNA.redup, fontSize: 13 }}>Pilih transaksi untuk melihat rincian dan tabelnya.</div>
               ) : (
                 <>
-                  <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "flex-start", gap: 10, paddingBottom: 12, borderBottom: `1px solid ${AK.border}` }}>
+                  <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "flex-start", gap: 10, paddingBottom: 12, borderBottom: `1px solid ${WARNA.garis}` }}>
                     <div>
-                      <div style={{ fontSize: 16, fontWeight: 600, color: AK.text }}>{selected.process_name}</div>
-                      <div style={{ fontSize: 12, color: AK.textMuted, marginTop: 3 }}>
-                        Instance #{selected.instance_id} • Pemohon: <strong style={{ color: AK.textSecondary }}>{selected.requester}</strong> • Mulai: {selected.started_at}
-                        {selected.completed_at ? ` • Selesai: ${selected.completed_at}` : ""}
+                      <div style={{ fontSize: 16, fontWeight: 600 }}>{selected.process_name}</div>
+                      <div style={{ fontSize: 12.5, color: WARNA.redup, marginTop: 3 }}>
+                        #{selected.instance_id} · Pemohon {selected.requester} · Mulai {selected.started_at}
+                        {selected.completed_at ? ` · Selesai ${selected.completed_at}` : ""}
                       </div>
                     </div>
                     <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                      {selected.process_key === "PR03_PengadaanMaterial" && (
-                        <>
-                          <button type="button" onClick={() => handleDocDownload("PR")} style={btnPillSecondary}>
-                            Download PR (.docx)
-                          </button>
-                          <button type="button" onClick={() => handleDocDownload("PO")} style={btnPillPrimary}>
-                            Download PO (.docx)
-                          </button>
-                        </>
-                      )}
-                      {(selected.process_key === "PR09_ProsesInvoice" || selected.process_key === "PR13_PenagihanInvoiceRetensi") && (
-                        <button type="button" onClick={() => handleDocDownload("INVOICE")} style={btnPillPrimary}>
-                          Download Invoice (.docx)
-                        </button>
-                      )}
+                      {dokumenProses(selected).map((kode, i, semua) => (
+                        <button key={kode} type="button" onClick={() => handleDocDownload(kode)} style={tombol(i === semua.length - 1 ? "utama" : "biasa", "halaman")}>Unduh {kode === "INVOICE" ? "Invoice" : kode} (Word)</button>
+                      ))}
                     </div>
                   </div>
 
-                  {dlMsg && (
-                    <div style={{ marginTop: 10, padding: "8px 12px", fontSize: 12, borderRadius: 10, background: AK.greenSoft, color: "#166534", border: `1px solid ${AK.greenBorder}` }}>
-                      {dlMsg}
+                  {selected.langkah && (
+                    <div style={{ ...kotakPesan(selected.status === "Active" ? "info" : "ok"), marginTop: 12 }}>
+                      {selected.status === "Active" ? "Langkah terakhir yang dibuka: " : "Berakhir di: "}
+                      <strong>{selected.langkah}</strong>
+                      {selected.petugas && ` · dikerjakan ${selected.petugas}`}
                     </div>
                   )}
+                  {dlMsg && <div role="status" style={{ ...kotakPesan(dlMsg.jenis), marginTop: 10 }}>{dlMsg.teks}</div>}
 
-                  {/* Clean Business Fields Grid */}
                   <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(210px, 1fr))", gap: 10, marginTop: 14 }}>
-                    {Object.entries(selected.variables || {})
-                      .filter(([k, v]) => !HIDDEN_KEYS.has(k) && v !== null && v !== undefined && String(v).trim() !== "")
+                    {Object.entries(selected.variables)
+                      .filter(([k, v]) => !HIDDEN_KEYS.has(k) && !kosong(v) && !variabelPotongan(k, selected.variables) && !tabel.some((t) => t.nama === k) && !(typeof v === "string" && /^\s*[[{]/.test(v)))
                       .map(([k, v]) => {
-                        const valStr = prettyValue(k, v);
-                        const isBadge = valStr === "Ya" || valStr === "Tidak" || valStr === "APPROVED" || valStr === "APPROVE";
+                        const teks = prettyValue(k, v);
                         return (
-                          <div key={k} style={{ background: AK.bgSubtle, border: `1px solid ${AK.border}`, borderRadius: 10, padding: "9px 12px" }}>
-                            <div style={{ fontSize: 11, fontWeight: 500, color: AK.textMuted }}>{prettyLabel(k)}</div>
-                            <div style={{ fontSize: 13, fontWeight: 600, color: AK.text, marginTop: 3, wordBreak: "break-word" }}>
-                              {isBadge ? (
-                                <span style={{
-                                  display: "inline-block", padding: "2px 9px", borderRadius: 9999, fontSize: 11, fontWeight: 600,
-                                  background: valStr === "Tidak" ? "#fffbeb" : AK.greenSoft,
-                                  color: valStr === "Tidak" ? "#b45309" : "#166534",
-                                  border: `1px solid ${valStr === "Tidak" ? "#fde68a" : AK.greenBorder}`,
-                                }}>
-                                  {valStr}
-                                </span>
-                              ) : valStr}
+                          <div key={k} style={{ border: `1px solid ${WARNA.garis}`, borderRadius: 10, padding: "9px 12px", minWidth: 0 }}>
+                            <div style={{ fontSize: 11.5, color: WARNA.redup }}>{prettyLabel(k)}</div>
+                            <div style={{ fontSize: 13, fontWeight: 500, marginTop: 3, overflowWrap: "anywhere" }}>
+                              {["Ya", "Tidak"].includes(teks) || /^APPROVED?$/.test(teks) ? <span style={lencana(teks === "Tidak" ? "peringatan" : "ok")}>{teks}</span> : teks}
                             </div>
                           </div>
                         );
                       })}
                   </div>
 
-                  {/* Render All Embedded MFE Tables Visually */}
-                  {tryParseTable(selected.variables?.dokumenBOQ) && (
-                    <RenderMfeTable title="Tabel BOQ / PR / PO Material" payload={tryParseTable(selected.variables.dokumenBOQ)!} />
-                  )}
-                  {tryParseTable(selected.variables?.tabelOpnameProject) && (
-                    <RenderMfeTable title="Tabel Opname Material Project (8 Kolom)" payload={tryParseTable(selected.variables.tabelOpnameProject)!} />
-                  )}
-                  {tryParseTable(selected.variables?.tabelOpnameGudang) && (
-                    <RenderMfeTable title="Tabel Stock Opname Material Gudang (8 Kolom)" payload={tryParseTable(selected.variables.tabelOpnameGudang)!} />
-                  )}
-                  {tryParseTable(selected.variables?.tabelRAB) && (
-                    <RenderMfeTable title="Tabel Rincian RAB Material & Jasa" payload={tryParseTable(selected.variables.tabelRAB)!} />
-                  )}
+                  {tabel.map((t) => <TabelProses key={t.nama} {...t} presets={presets} />)}
                 </>
               )}
             </div>

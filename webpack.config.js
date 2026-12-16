@@ -2,14 +2,16 @@ const path = require("path");
 const HtmlWebpackPlugin = require("html-webpack-plugin");
 const { ModuleFederationPlugin } = require("webpack").container;
 
-module.exports = {
+module.exports = (_env, argv) => ({
   entry: "./src/index.js",
   output: {
     path: path.resolve(__dirname, "docs"),
     filename: "[name].[contenthash].js",
-    publicPath: "auto",
-    clean: true,
+    publicPath: "auto", // mengikuti lokasi remoteEntry.js
+    uniqueName: "inn_opname",
+    clean: false, // berkas lama diatur scripts/rilis.mjs supaya remoteEntry.js yang masih tersimpan di browser tidak putus
   },
+  devtool: argv.mode === "production" ? false : "source-map",
   resolve: {
     extensions: [".tsx", ".ts", ".jsx", ".js"],
   },
@@ -23,7 +25,8 @@ module.exports = {
           options: {
             presets: [
               ["@babel/preset-env", { targets: "defaults" }],
-              ["@babel/preset-react", { runtime: "automatic" }],
+              // JSX klasik: elemen dibuat oleh React milik host, jadi aman bila versi React App berubah.
+              ["@babel/preset-react", { runtime: "classic" }],
               "@babel/preset-typescript",
             ],
           },
@@ -36,12 +39,14 @@ module.exports = {
       name: "inn_opname",
       filename: "remoteEntry.js",
       exposes: {
-        // MFE Form Fields
+        // Field form
         "./dynamic_table": "./src/mfe/DynamicTableField.tsx",
         "./doc_generator": "./src/mfe/DocGeneratorField.tsx",
+        "./pemilih_data": "./src/mfe/pemilih-data/PemilihData.jsx",
         "./dokumen_boq": "./src/mfe/DokumenBoqField.tsx",
         "./opname_table_field": "./src/mfe/OpnameTableField.tsx",
-        // External Pages
+        // Halaman (External Page)
+        "./dashboard_viewer": "./src/external-pages/dashboard/Dashboard.jsx",
         "./history_viewer": "./src/external-pages/HistoryViewerPage.tsx",
         "./table_preset_builder": "./src/external-pages/TablePresetBuilderPage.tsx",
       },
@@ -51,12 +56,8 @@ module.exports = {
         "react-hook-form": { singleton: true, requiredVersion: false },
       },
     }),
-    new HtmlWebpackPlugin({
-      templateContent: `<!doctype html>
-<html lang="id">
-<head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>Innanda MFE Preview</title></head>
-<body style="margin:0;padding:24px;background:#f8fafc;font-family:Inter,system-ui,sans-serif;"><div id="root"></div></body>
-</html>`,
-    }),
+    new HtmlWebpackPlugin({ template: "./src/pratinjau/index.html", chunks: ["main"] }),
   ],
-};
+  devServer: { port: 3099, headers: { "Access-Control-Allow-Origin": "*" }, static: { directory: path.resolve(__dirname, "templates"), publicPath: "/templates" } },
+  performance: { hints: false },
+});

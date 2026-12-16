@@ -4,6 +4,7 @@ export interface AlurkerjaFormMethods {
   watch?: (name?: string) => any;
   setError?: (name: string, error: { type?: string; message?: string }) => void;
   clearErrors?: (name?: string) => void;
+  register?: (name: string, options?: { validate?: (value: any) => boolean | string }) => any;
 }
 
 export interface AlurkerjaMfeItem {
