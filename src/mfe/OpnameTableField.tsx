@@ -3,6 +3,7 @@ import * as XLSX from "xlsx";
 import type { AlurkerjaMfeInputProps, CompactOpnameRow } from "../shared/types/alurkerja";
 import { parseNumber } from "../shared/angka";
 import { HURUF, kotakPesan, lencana, tombol, WARNA } from "../shared/tema";
+import { useTinggi } from "../shared/useTinggi";
 
 const UNIT_OPTIONS = ["Meter", "Batang", "Pcs", "Roll", "Unit", "Set", "Box", "Lot", "Lainnya"];
 const CHUNK_SIZE = 3600;
@@ -174,6 +175,7 @@ export default function OpnameTableField(input: AlurkerjaMfeInputProps) {
   const [rows, setRows] = useState<CompactOpnameRow[]>(initialRows);
   const [uploadInfo, setUploadInfo] = useState<{ type: "ok" | "galat"; text: string } | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const akarRef = useTinggi();
 
   const summary = useMemo(() => {
     let totalSJ = 0;
@@ -394,6 +396,7 @@ export default function OpnameTableField(input: AlurkerjaMfeInputProps) {
 
   return (
     <div
+      ref={akarRef}
       className="inn-mfe"
       style={{ width: "100%", maxWidth: "100%", minWidth: 0, overflow: "hidden", background: WARNA.kartu, color: WARNA.teks, border: `1px solid ${WARNA.garis}`, borderRadius: 12, padding: 14, boxSizing: "border-box", fontFamily: HURUF }}
     >
@@ -420,7 +423,7 @@ export default function OpnameTableField(input: AlurkerjaMfeInputProps) {
 
       {uploadInfo && <div role="status" style={{ ...kotakPesan(uploadInfo.type), marginBottom: 10 }}>{uploadInfo.text}</div>}
 
-      <div style={{ width: "100%", overflowX: "auto", border: `1px solid ${WARNA.garis}`, borderRadius: 10 }}>
+      <div className="inn-gulir">
         <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 920 }}>
           <thead>
             <tr>

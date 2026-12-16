@@ -3,6 +3,7 @@ import * as XLSX from "xlsx";
 import type { AlurkerjaMfeInputProps } from "../shared/types/alurkerja";
 import { parseNumber } from "../shared/angka";
 import { HURUF, kotakPesan, tombol, WARNA } from "../shared/tema";
+import { useTinggi } from "../shared/useTinggi";
 
 const UNIT_OPTIONS = ["Pcs", "Meter", "Batang", "Roll", "Unit", "Set", "Box", "Lot", "Ls", "Lainnya"];
 const DEFAULT_LOCATIONS = ["Lokasi 1", "Lokasi 2", "Lokasi 3", "Lokasi 4", "Lokasi 5", "Lokasi 6"];
@@ -221,6 +222,7 @@ export default function DokumenBoqField(input: AlurkerjaMfeInputProps) {
   const [rows, setRows] = useState<CompactBoqRow[]>(initialData.r);
   const [uploadInfo, setUploadInfo] = useState<{ type: "ok" | "galat"; text: string } | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const akarRef = useTinggi();
 
   const summary = useMemo(() => {
     const colTotals = locations.map((_, colIdx) =>
@@ -441,6 +443,7 @@ export default function DokumenBoqField(input: AlurkerjaMfeInputProps) {
 
   return (
     <div
+      ref={akarRef}
       className="inn-mfe"
       style={{ width: "100%", maxWidth: "100%", minWidth: 0, overflow: "hidden", background: WARNA.kartu, color: WARNA.teks, border: `1px solid ${WARNA.garis}`, borderRadius: 12, padding: 14, boxSizing: "border-box", fontFamily: HURUF }}
     >
@@ -468,7 +471,7 @@ export default function DokumenBoqField(input: AlurkerjaMfeInputProps) {
 
       {uploadInfo && <div role="status" style={{ ...kotakPesan(uploadInfo.type), marginBottom: 10 }}>{uploadInfo.text}</div>}
 
-      <div style={{ width: "100%", overflowX: "auto", border: `1px solid ${WARNA.garis}`, borderRadius: 10 }}>
+      <div className="inn-gulir">
         <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 680 + locations.length * 105 }}>
           <thead>
             <tr>

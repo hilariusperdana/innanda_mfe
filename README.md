@@ -41,7 +41,7 @@ Di Form Builder atau External Page, tambahkan komponen **External Micro Frontend
 | Url | alamat remote di atas |
 | Component Scope | `inn_opname` |
 | Component Name | nama dari daftar komponen |
-| Height | `auto` (bawaan form 500px) |
+| Height | `auto`. Bila terlanjur diisi angka, komponen tetap menyesuaikan tinggi isinya |
 | Key | nama variabel proses yang menyimpan nilainya |
 
 Pengaturan tiap komponen diisi di **Configuration** (`additional_mfe_config`). Bentuk JSON-nya:
@@ -173,7 +173,8 @@ src/
     tabel.ts           hitungan, potongan variabel, pencocokan Excel
     angka.ts           membaca angka format Indonesia
     isi-dokumen.ts     mengisi template Word
-    tema.ts            warna, tombol, kotak pesan
+    tema.ts            warna, tombol, kotak pesan, kotak tabel bergulir
+    useSesi.ts, useTinggi.ts   menunggu token; tinggi mengikuti isi
   pratinjau/         halaman contoh lokal
 templates/           template Word; dibuat ulang dengan `npm run template`
 scripts/rilis.mjs    merapikan docs/ setelah build
@@ -187,6 +188,8 @@ docs/                hasil build, jangan diedit manual
 2. Daftarkan di `exposes` pada `webpack.config.js`, nama `snake_case`.
 3. Tambahkan ke `src/pratinjau/index.jsx` supaya bisa dilihat lokal.
 4. Pakai `WARNA`, `tombol()`, dan `kotakPesan()` dari `shared/tema.ts`, serta `ambilApi()` dari `shared/sesi.ts`.
+5. Pasang `ref={useTinggi()}` di elemen terluar. AlurKerja membungkus komponen dengan tinggi tetap dan memotong isi yang lebih panjang; ref ini membuat pembungkusnya mengikuti isi.
+6. Bungkus tabel dengan `<div className="inn-gulir">` supaya kepala kolom dan bilah gulirnya selalu terlihat.
 
 ### Warna
 

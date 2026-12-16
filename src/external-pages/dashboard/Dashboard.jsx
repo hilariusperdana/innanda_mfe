@@ -5,6 +5,7 @@ import { Bagian, Batang } from './Grafik';
 import Tabel from './Tabel';
 import Periode, { hitungPeriode, JENIS_SAH } from './Periode';
 import { pasangTema } from '../../shared/tema';
+import { useTinggi } from '../../shared/useTinggi';
 import { CSS } from './styles';
 
 pasangTema();
@@ -92,7 +93,7 @@ export default function Dashboard({ item, props, alurkerjaParams }) {
   const params = alurkerjaParams || {};
   const klien = useMemo(() => buatKlienLaporan({ alurkerjaParams: params }, config), [params.token, params.activeTenant, config]);
   const dashId = config.dashboard_id;
-  const akar = useRef(null);
+  const akar = useTinggi();
   const [dash, setDash] = useState(null);
   const [galat, setGalat] = useState(null);
   const [tab, setTab] = useState(null);

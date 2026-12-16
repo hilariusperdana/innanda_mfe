@@ -8,6 +8,7 @@ import { ambilApi, modeLingkungan, slugWorkspace } from "../shared/sesi";
 import { bacaTabel, cocokkanPreset, gabungPotongan, kosong, totalGrup, variabelPotongan, type TabelTersimpan } from "../shared/tabel";
 import { HURUF, kotakPesan, lencana, tombol, WARNA } from "../shared/tema";
 import { useSesi } from "../shared/useSesi";
+import { useTinggi } from "../shared/useTinggi";
 
 type Status = "Completed" | "Active";
 
@@ -131,7 +132,7 @@ function TabelProses({ nama, isi, presets }: TabelBernama & { presets: Record<st
   return (
     <div style={{ marginTop: 16 }}>
       <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 6 }}>{NICE_LABELS[nama] || preset?.title || prettyLabel(nama)} <span style={{ fontWeight: 400, color: WARNA.redup }}>({isi.r.length} baris)</span></div>
-      <div style={{ overflow: "auto", maxHeight: 460, border: `1px solid ${WARNA.garis}`, borderRadius: 10 }}>
+      <div className="inn-gulir">
         <table style={{ width: "100%", borderCollapse: "collapse" }}>
           <thead>
             <tr>
@@ -223,6 +224,7 @@ export default function HistoryViewerPage(rawProps?: any) {
   const urutanMuat = useRef(0);
 
   const { token, siap } = useSesi(rawProps);
+  const akarRef = useTinggi();
 
   // Ikuti tombol Test/Live di App tanpa perlu memuat ulang halaman.
   useEffect(() => {
@@ -321,7 +323,7 @@ export default function HistoryViewerPage(rawProps?: any) {
   const adaSaringan = Boolean(search) || procFilter !== "ALL" || statusFilter !== "ALL" || dateMode !== "all";
 
   return (
-    <div className="inn-mfe" style={{ fontFamily: HURUF, color: WARNA.teks, width: "100%", maxWidth: "100%", boxSizing: "border-box" }}>
+    <div ref={akarRef} className="inn-mfe" style={{ fontFamily: HURUF, color: WARNA.teks, width: "100%", maxWidth: "100%", boxSizing: "border-box" }}>
       <div style={{ border: `1px solid ${WARNA.garis}`, borderRadius: 16, background: WARNA.kartu, overflow: "hidden" }}>
         <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 10, padding: "14px 18px", borderBottom: `1px solid ${WARNA.garis}` }}>
           <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
@@ -465,7 +467,7 @@ export default function HistoryViewerPage(rawProps?: any) {
 
                   <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(210px, 1fr))", gap: 10, marginTop: 14 }}>
                     {Object.entries(selected.variables)
-                      .filter(([k, v]) => !HIDDEN_KEYS.has(k) && !kosong(v) && !variabelPotongan(k, selected.variables) && !tabel.some((t) => t.nama === k) && !(typeof v === "string" && /^\s*[[{]/.test(v)))
+                      .filter(([k, v]) => !HIDDEN_KEYS.has(k) && !/^trx[A-Z]/.test(k) && !kosong(v) && !variabelPotongan(k, selected.variables) && !tabel.some((t) => t.nama === k) && !(typeof v === "string" && /^\s*[[{]/.test(v)))
                       .map(([k, v]) => {
                         const teks = prettyValue(k, v);
                         return (

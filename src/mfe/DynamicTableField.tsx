@@ -7,6 +7,7 @@ import { bacaPilihan, bacaPreset } from "../shared/masterdata";
 import { bacaTabel, computeRow, createEmptyRow, isiDariExcel, kolomTerkunci, kosong, MAX_CHUNKS, CHUNK_SIZE, periksaTabel, potongIsi } from "../shared/tabel";
 import { HURUF, kotakPesan, lencana, tombol, WARNA } from "../shared/tema";
 import { useSesi } from "../shared/useSesi";
+import { useTinggi } from "../shared/useTinggi";
 
 const PRESET_BAWAAN = "opname_bali"; // dipakai hanya bila field tidak punya konfigurasi sama sekali
 
@@ -248,6 +249,7 @@ export default function DynamicTableField(input: AlurkerjaMfeInputProps) {
   const alurkerjaParams = input.alurkerjaParams ?? {};
 
   const { token, siap } = useSesi(input);
+  const akarRef = useTinggi();
 
   // Preset dari Master Data: undefined = masih dimuat.
   const [presets, setPresets] = useState<Record<string, DynamicTableConfig> | undefined>(undefined);
@@ -698,6 +700,7 @@ export default function DynamicTableField(input: AlurkerjaMfeInputProps) {
 
   const bungkus = (isi: React.ReactNode) => (
     <div
+      ref={akarRef}
       className="inn-mfe"
       style={{ width: "100%", maxWidth: "100%", minWidth: 0, overflow: "hidden", background: WARNA.kartu, color: WARNA.teks, border: `1px solid ${WARNA.garis}`, borderRadius: 12, padding: 14, boxSizing: "border-box", fontFamily: HURUF }}
     >
@@ -755,7 +758,7 @@ export default function DynamicTableField(input: AlurkerjaMfeInputProps) {
 
       {uploadInfo && <div role="status" style={{ ...kotakPesan(uploadInfo.type), marginBottom: 10 }}>{uploadInfo.text}</div>}
 
-      <div style={{ width: "100%", overflowX: "auto", border: `1px solid ${WARNA.garis}`, borderRadius: 10 }}>
+      <div className="inn-gulir">
         <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 640 }}>
           <thead>
             <tr>

@@ -23,7 +23,8 @@ function DalamForm({ Komponen, nama, config, awal = {}, wajib = true, baca = fal
   const item = { name: nama, label: { id: 'Field contoh' }, disabled: baca, constraints: { required: wajib }, additional_mfe_config: config };
   return (
     <form onSubmit={form.handleSubmit((v) => setTerkirim(`Terkirim: ${JSON.stringify(v, null, 1)}`), (e) => setTerkirim(`Ditolak: ${Object.entries(e).map(([k, v]) => `${k}: ${v.message}`).join('; ')}`))}>
-      <Komponen item={item} props={{ form, item }} alurkerjaParams={alurkerjaParams} />
+      {/* Sama dengan App: pembungkus bertinggi tetap 500px. */}
+      <div style={{ height: '500px', width: '100%' }}><Komponen item={item} props={{ form, item }} alurkerjaParams={alurkerjaParams} /></div>
       <p><button type="submit">Kirim (contoh)</button></p>
       {terkirim && <pre id="hasil">{terkirim}</pre>}
     </form>

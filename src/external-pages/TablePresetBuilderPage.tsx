@@ -5,6 +5,7 @@ import { bacaMaster, jalurMaster, slugPreset } from "../shared/masterdata";
 import { ambilApi } from "../shared/sesi";
 import { HURUF, kotakPesan, tombol, WARNA } from "../shared/tema";
 import { useSesi } from "../shared/useSesi";
+import { useTinggi } from "../shared/useTinggi";
 
 interface PresetRecord {
   id?: string | number;
@@ -310,6 +311,7 @@ export default function TablePresetBuilderPage(rawProps: any) {
   };
 
   const { token, siap } = useSesi(rawProps);
+  const akarRef = useTinggi();
   useEffect(() => {
     if (siap) fetchRecords();
   }, [siap, token]);
@@ -566,6 +568,7 @@ export default function TablePresetBuilderPage(rawProps: any) {
 
   return (
     <div
+      ref={akarRef}
       className="inn-mfe"
       style={{
         fontFamily: HURUF,

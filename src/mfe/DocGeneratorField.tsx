@@ -3,6 +3,7 @@ import type { AlurkerjaMfeInputProps } from "../shared/types/alurkerja";
 import { buatDokumen, cetakDokumen, unduhBlob, type Dokumen } from "../shared/dokumen";
 import { judulPenanda } from "../shared/isi-dokumen";
 import { HURUF, kotakPesan, tombol, WARNA } from "../shared/tema";
+import { useTinggi } from "../shared/useTinggi";
 
 export interface DocGeneratorConfig {
   templateCode?: string; // "PR" | "PO" | "INVOICE" | ...
@@ -38,6 +39,7 @@ export default function DocGeneratorField(rawProps: AlurkerjaMfeInputProps) {
   const labelText = cfg.title || (typeof item?.label === "string" ? item.label : item?.label?.id || item?.label?.en) || `Dokumen ${templateCode}`;
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const akarRef = useTinggi();
   const [customBuf, setCustomBuf] = useState<{ name: string; buffer: ArrayBuffer } | null>(null);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<{ type: "ok" | "peringatan" | "galat"; text: string } | null>(null);
@@ -73,7 +75,7 @@ export default function DocGeneratorField(rawProps: AlurkerjaMfeInputProps) {
   };
 
   return (
-    <div className="inn-mfe" style={{ width: "100%", background: WARNA.kartu, color: WARNA.teks, border: `1px solid ${WARNA.garis}`, borderRadius: 12, padding: 14, boxSizing: "border-box", fontFamily: HURUF }}>
+    <div ref={akarRef} className="inn-mfe" style={{ width: "100%", background: WARNA.kartu, color: WARNA.teks, border: `1px solid ${WARNA.garis}`, borderRadius: 12, padding: 14, boxSizing: "border-box", fontFamily: HURUF }}>
       <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
         <div>
           <div style={{ fontSize: 14, fontWeight: 600 }}>{labelText}</div>

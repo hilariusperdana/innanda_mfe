@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { buatKlienLaporan } from '../../shared/laporan';
 import { bacaConfig, bolehDipilih, isiTemplate, judulKolom, kosong } from './config';
 import { pasangTema } from '../../shared/tema';
+import { useTinggi } from '../../shared/useTinggi';
 import { CSS } from './styles';
 
 pasangTema();
@@ -45,6 +46,7 @@ export default function PemilihData(semua) {
   const [galatForm, setGalatForm] = useState('');
   const [ulang, setUlang] = useState(0);
   const daftarRef = useRef(null);
+  const akarRef = useTinggi();
 
   const token = alurkerjaParams.token;
   const tenant = alurkerjaParams.activeTenant;
@@ -139,7 +141,7 @@ export default function PemilihData(semua) {
   const idDaftar = `pdx-daftar-${nama}`;
 
   return (
-    <div className="pdx">
+    <div className="pdx" ref={akarRef}>
       <style>{CSS}</style>
       {label && !cfg.raw.tanpa_label && (
         <div className="pdx-label">{label}{wajib && !hanyaBaca && <span className="pdx-wajib" aria-hidden="true"> *</span>}</div>

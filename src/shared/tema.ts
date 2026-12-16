@@ -11,8 +11,17 @@ const CSS_TEMA = `
 --inn-merah:#fca5a5;--inn-merah-lembut:#331717;--inn-merah-garis:#6b2a2a;--inn-seri-1:#297fe4;--inn-seri-2:#d97706;--inn-seri-3:#9061f9;--inn-seri-4:#16a34a}
 .inn-mfe input:focus-visible,.inn-mfe select:focus-visible,.inn-mfe textarea:focus-visible,.inn-mfe button:focus-visible{outline:2px solid var(--inn-utama)!important;outline-offset:1px}
 .inn-mfe button:disabled{opacity:.5;cursor:default!important}
+.inn-gulir{width:100%;box-sizing:border-box;overflow:auto;max-height:min(55vh,560px);border:1px solid var(--inn-garis);border-radius:10px}
+.inn-gulir table{border-collapse:separate!important;border-spacing:0}
+.inn-gulir th,.inn-gulir td{border-width:0 1px 1px 0!important}
+.inn-gulir tbody tr>:last-child,.inn-gulir tfoot tr>:last-child,.inn-gulir thead tr:first-child>:last-child{border-right-width:0!important}
+.inn-gulir tbody:last-child tr:last-child>*{border-bottom-width:0!important}
+.inn-gulir thead{position:sticky;top:0;z-index:2}
+.inn-gulir tfoot{position:sticky;bottom:0;z-index:2}
+.inn-gulir tfoot td{border-width:2px 1px 0 0!important}
 `;
 
+// .inn-gulir: kotak tabel panjang. Kepala dan total tetap terlihat, dan bilah gulir ke samping selalu di dalam layar.
 const ID_GAYA = "inn-mfe-tema";
 
 export function pasangTema(): void {
