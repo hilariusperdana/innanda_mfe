@@ -103,7 +103,7 @@ Proses yang membawa tabel ke proses lain harus ikut membawa semua variabel itu.
 
 | Kunci | Isi |
 |---|---|
-| `templateCode` | `PR`, `PO`, atau `INVOICE` |
+| `templateCode` | `PR`, `PO`, `INVOICE`, atau `SURAT_JALAN` |
 | `title`, `subtitle` | Teks di form |
 | `tableField` | Variabel tabel untuk rincian item. Bawaan: `dokumenBOQVendor`, `dokumenBOQ`, lalu `tabelRAB` |
 | `masterDataSlug`, `templateUrl` | Hanya bila sumber templatenya berbeda |
