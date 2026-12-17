@@ -160,9 +160,9 @@ export default function OpnameTableField(input: AlurkerjaMfeInputProps) {
   const syncSummaryFields = item?.additional_mfe_config?.syncSummaryFields !== false;
 
   const labelText = useMemo(() => {
-    if (!item?.label) return "Daftar Material Opname (Format Standar Bali)";
+    if (!item?.label) return "Daftar Material Opname";
     if (typeof item.label === "string") return item.label;
-    return item.label.id || item.label.en || "Daftar Material Opname (Format Standar Bali)";
+    return item.label.id || item.label.en || "Daftar Material Opname";
   }, [item?.label]);
 
   const initialRows = useMemo(() => {

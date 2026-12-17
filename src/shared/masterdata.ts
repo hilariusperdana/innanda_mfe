@@ -2,6 +2,7 @@
 import type { DynamicColumnDef, DynamicTableConfig } from "./types/tabel.ts";
 import { konfigurasiWorkspace } from "./konfigurasi.ts";
 import { ambilApi, idWorkspace, slugWorkspace } from "./sesi.ts";
+import { kolomMaster, susunPilihan, type PilihanMaster } from "./tabel.ts";
 
 export interface BarisMaster {
   id?: string | number;
@@ -56,26 +57,26 @@ export async function bacaPreset(rawProps?: any, segarkan = false): Promise<Reco
   return hasil;
 }
 
-/** Pilihan kolom `select` yang bersumber dari Master Data, per kunci kolom. Baris dengan active/status nonaktif dilewati. */
-export async function bacaPilihan(columns: DynamicColumnDef[], rawProps?: any): Promise<Record<string, string[]>> {
-  const hasil: Record<string, string[]> = {};
+/** Pilihan kolom `select` yang bersumber dari Master Data, per kunci kolom. `gagal` = kolom yang masternya tidak terbaca. */
+export async function bacaPilihan(columns: DynamicColumnDef[], rawProps?: any): Promise<{ pilihan: Record<string, PilihanMaster>; gagal: string[] }> {
+  const pilihan: Record<string, PilihanMaster> = {};
+  const gagal: string[] = [];
   await Promise.all(
     columns
       .filter((c) => c.type === "select" && c.optionsMaster)
       .map(async (c) => {
-        const [slugTabel, kolom] = String(c.optionsMaster).split(":").map((x) => x.trim());
+        const slugTabel = String(c.optionsMaster).split(":")[0].trim();
+        const kolom = kolomMaster(c);
         if (!slugTabel || !kolom) return;
         try {
-          const baris = await bacaMaster(slugTabel, rawProps);
-          const nilai = baris.filter(({ data }) => data.active !== false && data.status !== "Nonaktif").map(({ data }) => String(data[kolom] ?? "").trim());
-          const unik = [...new Set(nilai.filter(Boolean))].sort((a, b) => a.localeCompare(b, "id"));
-          if (unik.length) hasil[c.key] = unik;
+          const susunan = susunPilihan((await bacaMaster(slugTabel, rawProps)).map(({ data }) => data), kolom, c.labelMaster);
+          if (susunan.opsi.length) pilihan[c.key] = susunan;
         } catch {
-          /* gagal dibaca: kolom memakai `options` dari preset */
+          gagal.push(c.key); // kolom memakai `options` dari preset
         }
       })
   );
-  return hasil;
+  return { pilihan, gagal };
 }
 
 // Halaman Kelola Preset mengirim kabar ini setelah menyimpan, supaya form di tab yang sama memakai preset terbaru.

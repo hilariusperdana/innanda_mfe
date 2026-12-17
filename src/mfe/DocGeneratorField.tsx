@@ -5,6 +5,7 @@ import { buatDokumen, unduhBlob, type Dokumen } from "../shared/dokumen";
 import { judulPenanda } from "../shared/isi-dokumen";
 import { HURUF, kotakPesan, tombol, WARNA } from "../shared/tema";
 import { useTinggi } from "../shared/useTinggi";
+import { adaVersiBaru } from "../shared/versi";
 
 export interface DocGeneratorConfig {
   templateCode?: string; // "PR" | "PO" | "INVOICE" | ...
@@ -14,7 +15,11 @@ export interface DocGeneratorConfig {
   masterDataSlug?: string;
   /** Nama variabel tabel untuk rincian item. Bawaan: dokumenBOQVendor, dokumenBOQ, lalu tabelRAB. */
   tableField?: string;
+  /** Tombol "Ganti Template". Bawaan: tampil, kecuali surat jalan yang formatnya sudah resmi. */
+  gantiTemplate?: boolean | string;
 }
+
+const FORMAT_RESMI = ["SURAT_JALAN"];
 
 function parseCfg(raw: any): DocGeneratorConfig {
   if (typeof raw === "string") {
@@ -39,6 +44,8 @@ export default function DocGeneratorField(rawProps: AlurkerjaMfeInputProps) {
   const templateCode = (cfg.templateCode || "PR").toUpperCase();
   const labelText = cfg.title || (typeof item?.label === "string" ? item.label : item?.label?.id || item?.label?.en) || `Dokumen ${templateCode}`;
 
+  const bolehGanti = cfg.gantiTemplate === undefined || cfg.gantiTemplate === "" ? !FORMAT_RESMI.includes(templateCode) : [true, "ya", "true"].includes(cfg.gantiTemplate);
+
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const akarRef = useTinggi();
   const [customBuf, setCustomBuf] = useState<{ name: string; buffer: ArrayBuffer } | null>(null);
@@ -52,10 +59,12 @@ export default function DocGeneratorField(rawProps: AlurkerjaMfeInputProps) {
       const p = rawProps?.alurkerjaParams || {};
       const isian = Object.fromEntries(Object.entries(polos(form?.getValues?.())).filter(([, v]) => v !== undefined && v !== null && v !== ""));
       const vars = { ...polos(p.variables), ...polos(p.processVariables), ...polos(p.task?.variables), ...isian };
+      const usang = adaVersiBaru();
       const d = await buatDokumen(templateCode, vars, rawProps, { slug: cfg.masterDataSlug, url: cfg.templateUrl, buffer: customBuf?.buffer, namaTabel: cfg.tableField });
       const pesan = tindakan(d);
       form?.setValue?.(fieldName, d.namaBerkas, { shouldDirty: true });
       const catatan = [
+        (await usang) ? "Halaman ini masih memakai komponen versi lama, jadi hasil cetaknya bisa memakai format lama. Muat ulang halaman (Ctrl + F5), lalu cetak lagi." : "",
         d.kosong.length ? `Belum ada data untuk: ${[...new Set(d.kosong.map(judulPenanda))].join(", ")}. Di dokumen ditulis "-"; lengkapi form lalu buat ulang.` : "",
         d.meluap ? "Isinya terlalu banyak untuk satu halaman. Bagi barangnya ke dua dokumen." : "",
       ].filter(Boolean);
@@ -85,8 +94,12 @@ export default function DocGeneratorField(rawProps: AlurkerjaMfeInputProps) {
           </div>
         </div>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
-          <input ref={fileInputRef} type="file" accept=".docx" onChange={handleCustomTemplateUpload} style={{ display: "none" }} />
-          <button type="button" disabled={busy} onClick={() => fileInputRef.current?.click()} style={tombol("biasa")}>Ganti Template</button>
+          {bolehGanti && (
+            <>
+              <input ref={fileInputRef} type="file" accept=".docx" onChange={handleCustomTemplateUpload} style={{ display: "none" }} />
+              <button type="button" disabled={busy} onClick={() => fileInputRef.current?.click()} style={tombol("biasa")}>Ganti Template</button>
+            </>
+          )}
           <button type="button" disabled={busy} onClick={() => jalankan((d) => { cetakDokumen(d.xml, d.namaBerkas, d); return "Jendela cetak dibuka."; })} style={tombol("lembut")}>Cetak / PDF</button>
           <button type="button" disabled={busy} onClick={() => jalankan((d) => { unduhBlob(d.blob, d.namaBerkas); return `${d.namaBerkas} diunduh.`; })} style={tombol("utama")}>{busy ? "Memproses…" : `Unduh ${templateCode} (Word)`}</button>
         </div>

@@ -5,6 +5,10 @@ export interface DynamicColumnDef {
   options?: string[];
   /** Pilihan diambil dari Master Data, format "slug-tabel:kolom" (mis. "Master-Vendor-UZ5rw:vendor_name"). `options` jadi cadangan. */
   optionsMaster?: string;
+  /** Kolom Master Data yang ikut tampil di teks pilihan: "kode · label". Nilai yang tersimpan tetap kodenya. */
+  labelMaster?: string;
+  /** Saat pilihan berubah, isi kunci baris lain dari rekaman master: { kunciBaris: "kolom_master" }. Kunci boleh bukan kolom (mis. `gid`). */
+  isiMaster?: Record<string, string>;
   formula?: string; // e.g. "sj - op", "qty * harga", "SUM_GROUP"
   statusField?: string; // field key to evaluate for status badge (0 => matchText, !=0 => mismatchText)
   matchText?: string;
@@ -32,6 +36,19 @@ export interface SyncTotalRule {
   targetField: string;
 }
 
+/** Kolom angka yang diisi dari hasil question, dicocokkan lewat isi kolom kunci. */
+export interface IsiDataRule {
+  question_id: string | number;
+  dashboard_id?: string | number;
+  /** "LIVE" bila question membaca Database Table. */
+  mode?: string;
+  parameter?: Record<string, any>;
+  /** { kunciBaris: "kolom_question" } */
+  kunci: Record<string, string>;
+  /** { kunciBaris: "kolom_question" } */
+  isi: Record<string, string>;
+}
+
 export interface DynamicTableConfig {
   preset?: string;
   title?: string;
@@ -39,6 +56,11 @@ export interface DynamicTableConfig {
   columns?: DynamicColumnDef[];
   extraColumns?: DynamicColumnDef[];
   readOnlyColumns?: string[];
+  /** Kolom yang tidak ditampilkan; datanya tetap tersimpan. */
+  sembunyikanKolom?: string[];
+  /** Kolom yang disembunyikan selama semua barisnya kosong. */
+  sembunyikanKolomKosong?: string[];
+  isiData?: IsiDataRule;
   readOnlyGroup?: boolean;
   syncTotalToField?: SyncTotalRule | SyncTotalRule[];
   dynamicGroup?: DynamicGroupDef;

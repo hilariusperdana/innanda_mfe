@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { parseNumber } from "../src/shared/angka.ts";
+import { barisDiLuarDaftar, cariKode, isiDariData, isiDariMaster, kolomTampil, kunciOtomatis, petaIsiData, susunPilihan } from "../src/shared/tabel.ts";
 import { bacaTabel, cocokkanPreset, computeRow, createEmptyRow, evalFormula, gabungPotongan, isiDariExcel, periksaTabel, potongIsi, totalGrup, variabelPotongan } from "../src/shared/tabel.ts";
 import { barisItem, isiXmlWord, nomorDokumen } from "../src/shared/isi-dokumen.ts";
 
@@ -73,6 +74,75 @@ test("Excel hanya mengisi kolom terbuka, baris lain dan kolom terkunci utuh", ()
   assert.deepEqual(h.rows[1], { d: "KBL", u: "Kabel", _g: [9], vendor: "V1" });
   assert.equal(h.diperbarui, 2);
   assert.deepEqual(h.tidakCocok, ["ASING / ?"]);
+});
+
+const GUDANG = {
+  columns: [
+    { key: "n", label: "Nomor Material", type: "select", required: true, optionsMaster: "Master-Material:kode", labelMaster: "uraian", isiMaster: { m: "uraian", u: "satuan" } },
+    { key: "m", label: "Nama Material", type: "text", required: true },
+    { key: "u", label: "Satuan", type: "select", options: ["Meter"] },
+    { key: "g", label: "Lokasi Gudang", type: "select", required: true, optionsMaster: "Master-Gudang:nama", isiMaster: { gid: "id" } },
+    { key: "sis", label: "Stok Sistem", type: "number" },
+    { key: "fis", label: "Stok Fisik", type: "number" },
+  ],
+  isiData: { question_id: 870, kunci: { n: "material_code", g: "nama_gudang" }, isi: { sis: "qty_stok" } },
+};
+const MASTER = {
+  n: susunPilihan([{ kode: "MAT-10", uraian: "Tiang", satuan: "Batang" }, { kode: "MAT-2", uraian: "Kabel", satuan: "Meter" }, { kode: "mat-2 ", uraian: "Kembar", satuan: "Pcs" }, { kode: "MAT-3", uraian: "Lama", status_aktif: false }, { kode: "MAT-4", active: false }, { kode: "MAT-5", status: "Nonaktif" }, { kode: "" }], "kode", "uraian"),
+  g: susunPilihan([{ nama: "Gudang Utara", id: "G1" }], "nama"),
+};
+
+test("pilihan master: nonaktif dilewati, kode kembar diambil satu, urut angka, teks memuat label", () => {
+  assert.deepEqual(MASTER.n.opsi.map((o) => o.teks), ["MAT-2 · Kabel", "MAT-10 · Tiang"]);
+  assert.deepEqual(MASTER.g.opsi.map((o) => o.teks), ["Gudang Utara"]);
+  assert.equal(cariKode(" mat-10 ", MASTER.n, "kode"), "MAT-10");
+  assert.equal(cariKode("MAT-2 · Kabel", MASTER.n, "kode"), "MAT-2");
+  assert.equal(cariKode("MAT-3", MASTER.n, "kode"), null);
+  assert.equal(cariKode("MAT", undefined, "kode"), null);
+});
+
+test("kolom otomatis: terisi dari master, dikosongkan bersama pilihannya, yang tersimpan tidak ditimpa saat termuat", () => {
+  const isi = isiDariMaster({ n: "MAT-10", g: "gudang utara", m: "", u: "Pcs" }, GUDANG.columns, MASTER);
+  assert.deepEqual([isi.m, isi.u, isi.gid], ["Tiang", "Batang", "G1"]);
+  const ganti = isiDariMaster({ n: "", m: "Tiang", u: "Batang", g: "Gudang Utara", gid: "G1" }, GUDANG.columns, MASTER, { kolom: "n" });
+  assert.deepEqual([ganti.m, ganti.u, ganti.gid], ["", "", "G1"]);
+  assert.equal(isiDariMaster({ n: "ASING", m: "Tiang" }, GUDANG.columns, MASTER, { kolom: "n" }).m, "");
+  const termuat = isiDariMaster({ n: "MAT-10", m: "Nama lama", u: "" }, GUDANG.columns, MASTER, { hanyaKosong: true });
+  assert.deepEqual([termuat.m, termuat.u], ["Nama lama", "Batang"]);
+  const lama = { n: "ASING", m: "Nama lama" };
+  assert.equal(isiDariMaster(lama, GUDANG.columns, MASTER, { hanyaKosong: true }), lama, "tidak berubah = objek yang sama");
+  assert.deepEqual([...kunciOtomatis(GUDANG.columns, GUDANG)].sort(), ["gid", "m", "sis", "u"]);
+  assert.equal(createEmptyRow(GUDANG.columns, 0).u, "", "kolom otomatis tidak memakai pilihan pertama");
+  assert.equal(periksaTabel([{ n: "MAT-2", m: "", g: "Gudang Utara" }], GUDANG.columns, GUDANG, true), null, "kolom otomatis tidak menahan pengiriman");
+  assert.match(periksaTabel([{ n: "", g: "Gudang Utara" }], GUDANG.columns, GUDANG, true), /\(Nomor Material\)/);
+});
+
+test("isiData: dicocokkan tanpa beda huruf besar dan spasi, tidak ketemu menjadi 0, kolom terkunci utuh", () => {
+  const peta = petaIsiData([{ material_code: "MAT-2", nama_gudang: "GUDANG UTARA ", qty_stok: "1080.5" }, { material_code: "MAT-2", nama_gudang: "Gudang Utara", qty_stok: 10 }, { material_code: "", nama_gudang: "x", qty_stok: 9 }], GUDANG.isiData);
+  const isi = (b, terkunci) => isiDariData(b, GUDANG.isiData, peta, terkunci).sis;
+  assert.equal(isi({ n: "mat-2", g: "gudang utara" }), 1090.5);
+  assert.equal(isi({ n: "MAT-10", g: "Gudang Utara", sis: 7 }), 0);
+  assert.equal(isi({ n: "MAT-2", g: "" }), 0);
+  assert.equal(isi({ n: "MAT-2", g: "Gudang Utara", sis: 7 }, ["sis"]), 7);
+});
+
+test("pilihan di luar daftar ditandai; nilai lama dari server tetap boleh", () => {
+  const n = GUDANG.columns[0];
+  const rows = [{ n: "mat-2" }, { n: "ASING" }, { n: "" }, { n: "PRJ-1-001", m: "Kabel provider" }];
+  assert.deepEqual(barisDiLuarDaftar(rows, n, MASTER.n), [2, 4]);
+  assert.deepEqual(barisDiLuarDaftar(rows, n, MASTER.n, new Set(["asing", "prj-1-001"])), [2], "nilai lama tanpa nama material berarti salah ketik yang tersimpan");
+  assert.deepEqual(barisDiLuarDaftar(rows, n, undefined), [], "master belum termuat: jangan menahan");
+});
+
+test("kolom disembunyikan: selalu, atau selama semua barisnya kosong", () => {
+  const kunci = (cfg, rows) => kolomTampil(BOQ.columns, cfg, rows).map((c) => c.key).join("");
+  assert.equal(kunci({ sembunyikanKolom: ["d"] }, [{ d: "X" }]), "us");
+  assert.equal(kunci({ sembunyikanKolomKosong: ["d"] }, [{ d: "" }, { d: "-" }]), "us");
+  assert.equal(kunci({ sembunyikanKolomKosong: ["d"] }, [{ d: "" }, { d: "X" }]), "dus");
+});
+
+test("riwayat mengenali tabel yang memuat kunci otomatis di luar kolom", () => {
+  assert.equal(cocokkanPreset(bacaTabel('{"r":[{"n":"MAT-2","m":"Kabel","u":"Meter","g":"Gudang Utara","gid":"G1","sis":1,"fis":2}]}'), { boq: BOQ, gudang: GUDANG }), GUDANG);
 });
 
 const teks = (xml) => xml.replace(/<[^>]+>/g, "|").replace(/\|+/g, "|");

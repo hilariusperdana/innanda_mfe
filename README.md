@@ -80,10 +80,19 @@ Pakai salah satu:
 | `extraColumns` | Kolom tambahan di atas preset |
 | `syncTotalToField` | Menyalin total kolom ke field lain, mis. `amount->totalNilaiPO` |
 | `enableExcel`, `enableTemplate`, `templateFileName` | Tombol Excel dan nama berkas template |
+| `sembunyikanKolom`, `sembunyikanKolomKosong` | Kolom yang tidak ditampilkan: selalu, atau selama semua barisnya kosong. Datanya tetap tersimpan |
+| `isiData` | Mengisi kolom angka dari hasil question, mis. stok per gudang. Lihat di bawah |
 
-Pengaturan per kolom di preset: `key`, `label`, `type` (`text`, `number`, `select`, `formula`, `status`), `required`, `readOnly`, `total`, `options`, `optionsMaster`, `formula`, `excelAliases`, `position`, `headerBg`, `width`.
+Pengaturan per kolom di preset: `key`, `label`, `type` (`text`, `number`, `select`, `formula`, `status`), `required`, `readOnly`, `total`, `options`, `optionsMaster`, `labelMaster`, `isiMaster`, `formula`, `excelAliases`, `position`, `headerBg`, `width`.
 
-- **Pilihan dari Master Data:** `optionsMaster` berisi `slug-tabel:kolom`, mis. `Master-Vendor-UZ5rw:vendor_name`. Baris nonaktif dilewati. `options` dipakai bila Master Data tidak terbaca.
+- **Pilihan dari Master Data:** `optionsMaster` berisi `slug-tabel:kolom`, mis. `Master-Vendor-UZ5rw:vendor_name`. Baris nonaktif dilewati. `options` dipakai bila Master Data tidak terbaca. `labelMaster` menambahkan nama di teks pilihan (`kode · nama`); yang tersimpan tetap kodenya. Lebih dari 25 pilihan tampil sebagai isian yang bisa dicari, dan isi di luar daftar ditolak.
+- **Kolom otomatis:** `isiMaster` di kolom pilihan mengisi kunci baris lain dari rekaman yang dipilih, mis. `{"m": "uraian_material", "u": "satuan"}`. Kunci boleh bukan kolom (mis. `gid` untuk ID gudang). Kolom tujuannya selalu terkunci, tidak perlu diisi di Excel, dan ikut kosong bila pilihannya dihapus.
+- **Angka dari question:** `isiData` mencocokkan isi kolom kunci (tanpa membedakan huruf besar) dan dihitung ulang setiap kunci berubah atau form dibuka. Yang tidak ditemukan menjadi 0; kolom di `readOnlyColumns` tidak disentuh.
+
+  ```json
+  {"question_id": 870, "dashboard_id": 93, "mode": "LIVE", "kunci": {"n": "material_code", "g": "nama_gudang"}, "isi": {"sis": "qty_stok"}}
+  ```
+- **Tabel hanya-baca** (`readOnly`) mengikuti nilai form, jadi bisa diisi field lain, mis. `isi_field` milik `pemilih_data` (sertakan `nama_chunks` dan `nama_2` … `nama_10`).
 - **Unggah Excel di tahap lanjutan:** bila ada kolom terkunci, Excel hanya mengisi kolom yang terbuka. Baris dicocokkan dari kolom teks wajib (designator dan uraian); baris yang tidak dikenal dilewati dan disebutkan.
 - **Angka di Excel:** `1.250.000` dan `12.500` dibaca ribuan; `12,5` dan `2.5` dibaca desimal.
 
@@ -106,9 +115,12 @@ Proses yang membawa tabel ke proses lain harus ikut membawa semua variabel itu.
 | `templateCode` | `PR`, `PO`, `INVOICE`, atau `SURAT_JALAN` |
 | `title`, `subtitle` | Teks di form |
 | `tableField` | Variabel tabel untuk rincian item. Bawaan: `dokumenBOQVendor`, `dokumenBOQ`, lalu `tabelRAB` |
+| `gantiTemplate` | `ya` / `tidak` untuk tombol Ganti Template. Bawaan: tampil, kecuali `SURAT_JALAN` yang formatnya sudah resmi |
 | `masterDataSlug`, `templateUrl` | Hanya bila sumber templatenya berbeda |
 
-Template dicari berurutan: kolom `template_url` di Master Template Dokumen, `templateUrl`, lalu `templates/` di repo ini. Pengguna juga bisa mengganti template untuk satu dokumen.
+Template dicari berurutan: kolom `template_url` di Master Template Dokumen, `templateUrl`, lalu `templates/` di repo ini.
+
+Nama pemberi dan yang mengetahui di surat jalan tercetak di `templates/SURAT_JALAN.docx`, bukan dari form.
 
 Penanda di template Word ditulis `${nama}` atau `{{nama}}`:
 
@@ -179,6 +191,7 @@ src/
     isi-dokumen.ts     mengisi template Word
     satu-halaman.ts    menjaga surat jalan tetap satu halaman
     cetak.ts           menggambar dokumen Word di jendela cetak
+    versi.ts           mengenali halaman yang masih memakai rilis lama
     tema.ts            warna, tombol, kotak pesan, kotak tabel bergulir
     useSesi.ts, useTinggi.ts   menunggu token; tinggi mengikuti isi
   pratinjau/         halaman contoh lokal
@@ -212,6 +225,7 @@ git push origin main
 
 GitHub Pages menyajikan versi baru dalam 1–2 menit. Semua form di AlurKerja memakai alamat yang sama, jadi perubahan langsung berlaku tanpa deploy ulang BPMN.
 
+- **Tab yang sudah terbuka tetap memakai kode lama** sampai halaman dimuat ulang (Ctrl + F5), padahal berkas template yang diunduhnya sudah baru. `doc_generator` mengenalinya dengan membandingkan versinya dengan `docs/rilis.json`, lalu meminta pengguna memuat ulang.
 - Cache `remoteEntry.js` bertahan sekitar 10 menit. Karena itu `docs/` menyimpan berkas dari 3 rilis terakhir (`docs/rilis.json`), supaya form yang memakai cache lama tetap termuat.
 - Untuk kembali ke versi sebelumnya: `git revert` commit rilisnya, lalu push.
 

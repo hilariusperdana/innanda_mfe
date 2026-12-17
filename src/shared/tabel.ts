@@ -1,5 +1,5 @@
 // Aturan isi tabel MFE: hitungan kolom, potongan variabel, dan pencocokan hasil unggah Excel. Tanpa React, jadi bisa diuji.
-import type { DynamicColumnDef, DynamicTableConfig, TableStatePayload } from "./types/tabel.ts";
+import type { DynamicColumnDef, DynamicTableConfig, IsiDataRule, TableStatePayload } from "./types/tabel.ts";
 import { parseNumber } from "./angka.ts";
 
 export const CHUNK_SIZE = 3600; // di bawah batas VARCHAR(4000) variabel Camunda
@@ -81,9 +81,10 @@ export function computeRow(row: Record<string, any>, columns: DynamicColumnDef[]
 /** Baris baru. Pilihan yang wajib diisi dibiarkan kosong supaya pengguna memilih sendiri. */
 export function createEmptyRow(columns: DynamicColumnDef[], groupLen: number): Record<string, any> {
   const r: Record<string, any> = {};
+  const otomatis = kunciOtomatis(columns);
   for (const col of columns) {
     if (col.type === "number" || col.type === "formula") r[col.key] = 0;
-    else if (col.type === "select") r[col.key] = col.required || col.optionsMaster ? "" : col.options?.[0] ?? "";
+    else if (col.type === "select" && !otomatis.has(col.key)) r[col.key] = col.required || col.optionsMaster ? "" : col.options?.[0] ?? "";
     else r[col.key] = "";
   }
   if (groupLen > 0) r._g = Array.from({ length: groupLen }, () => 0);
@@ -95,11 +96,131 @@ export const kolomTerkunci = (col: DynamicColumnDef, config: DynamicTableConfig)
 
 export const kosong = (v: any): boolean => v === undefined || v === null || String(v).trim() === "";
 
-/** Pesan bila tabel belum boleh dikirim, atau null bila sudah sah. */
+// ---------- Kolom otomatis: terisi dari Master Data (`isiMaster`) atau dari question (`isiData`) ----------
+
+/** Kunci baris yang diisi sistem. Tampil terkunci, tetapi bukan "kolom dari tahap sebelumnya". */
+export const kunciOtomatis = (columns: DynamicColumnDef[], config: DynamicTableConfig = {}): Set<string> =>
+  new Set([...columns.flatMap((c) => (c.type === "select" ? Object.keys(c.isiMaster || {}) : [])), ...Object.keys(config.isiData?.isi || {})]);
+
+/** Kolom yang tampil: `sembunyikanKolom` selalu hilang, `sembunyikanKolomKosong` hilang selama semua barisnya kosong. */
+export function kolomTampil(columns: DynamicColumnDef[], config: DynamicTableConfig, rows: Record<string, any>[]): DynamicColumnDef[] {
+  const hilang = new Set(config.sembunyikanKolom || []);
+  for (const k of config.sembunyikanKolomKosong || []) if (rows.every((r) => kosong(r[k]) || String(r[k]).trim() === "-")) hilang.add(k);
+  return hilang.size ? columns.filter((c) => !hilang.has(c.key)) : columns;
+}
+
+const samakan = (v: any): string => String(v ?? "").trim().toLowerCase();
+
+export interface PilihanMaster {
+  /** Urut menurut kode. `teks` = "kode · label" bila kolom memakai `labelMaster`. */
+  opsi: { nilai: string; label: string; teks: string }[];
+  /** Rekaman master per kode (tanpa membedakan huruf besar dan spasi tepi). */
+  rekaman: Map<string, Record<string, any>>;
+}
+
+/** Menyusun pilihan dari rekaman master: baris nonaktif dilewati, kode kembar diambil satu. */
+export function susunPilihan(daftar: Record<string, any>[], kolom: string, labelKolom?: string): PilihanMaster {
+  const hasil: PilihanMaster = { opsi: [], rekaman: new Map() };
+  for (const data of daftar) {
+    if (data.active === false || data.status_aktif === false || data.status === "Nonaktif") continue;
+    const nilai = String(data[kolom] ?? "").trim();
+    if (!nilai || hasil.rekaman.has(samakan(nilai))) continue;
+    const label = labelKolom ? String(data[labelKolom] ?? "").trim() : "";
+    hasil.rekaman.set(samakan(nilai), data);
+    hasil.opsi.push({ nilai, label, teks: label && label !== nilai ? `${nilai} · ${label}` : nilai });
+  }
+  hasil.opsi.sort((a, b) => a.nilai.localeCompare(b.nilai, "id", { numeric: true }));
+  return hasil;
+}
+
+/** Kode persis seperti di master untuk teks yang diketik atau dibaca dari Excel ("mat-0187" atau "MAT-0187 · ONT"), atau null. */
+export function cariKode(teks: any, pilihan: PilihanMaster | undefined, kolom: string): string | null {
+  const t = samakan(teks);
+  if (!t || !pilihan) return null;
+  const ada = pilihan.rekaman.get(t);
+  if (ada) return String(ada[kolom]).trim();
+  return pilihan.opsi.find((o) => samakan(o.teks) === t)?.nilai ?? null;
+}
+
+export const kolomMaster = (col: DynamicColumnDef): string => String(col.optionsMaster || "").split(":")[1]?.trim() || "";
+
+/**
+ * Mengisi kunci otomatis dari master. `hanyaKosong` dipakai saat data termuat: yang sudah tersimpan tidak ditimpa.
+ * Tanpa `hanyaKosong`, pilihan yang kosong atau tidak dikenal mengosongkan kunci tujuannya.
+ */
+export function isiDariMaster(
+  baris: Record<string, any>,
+  columns: DynamicColumnDef[],
+  master: Record<string, PilihanMaster>,
+  opsi: { hanyaKosong?: boolean; kolom?: string } = {}
+): Record<string, any> {
+  let hasil = baris;
+  for (const c of columns) {
+    if (c.type !== "select" || !c.isiMaster || !master[c.key] || (opsi.kolom && opsi.kolom !== c.key)) continue;
+    const rekaman = master[c.key].rekaman.get(samakan(baris[c.key]));
+    if (opsi.hanyaKosong && !rekaman) continue;
+    for (const [tujuan, asal] of Object.entries(c.isiMaster)) {
+      if (opsi.hanyaKosong && !kosong(baris[tujuan])) continue;
+      const nilai = rekaman?.[asal] ?? "";
+      if (hasil[tujuan] !== nilai) hasil = { ...hasil, [tujuan]: nilai };
+    }
+  }
+  return hasil;
+}
+
+const kunciData = (baris: Record<string, any>, kolom: string[]): string | null => {
+  const bagian = kolom.map((k) => samakan(baris[k]));
+  return bagian.every(Boolean) ? bagian.join("|") : null;
+};
+
+/** Hasil question -> peta kunci gabungan. Baris kembar dijumlahkan supaya stok yang tercatat di dua baris tidak hilang. */
+export function petaIsiData(hasil: Record<string, any>[], aturan: IsiDataRule): Map<string, Record<string, number>> {
+  const peta = new Map<string, Record<string, number>>();
+  for (const b of hasil) {
+    const k = kunciData(b, Object.values(aturan.kunci));
+    if (!k) continue;
+    const lama = peta.get(k) || {};
+    peta.set(k, Object.fromEntries(Object.entries(aturan.isi).map(([tujuan, asal]) => [tujuan, (lama[tujuan] || 0) + parseNumber(b[asal])])));
+  }
+  return peta;
+}
+
+/** Mengisi kolom angka dari peta question; kunci yang tidak ditemukan menjadi 0. Kolom di `readOnlyColumns` tidak disentuh. */
+export function isiDariData(baris: Record<string, any>, aturan: IsiDataRule, peta: Map<string, Record<string, number>>, terkunci: string[] = []): Record<string, any> {
+  const k = kunciData(baris, Object.keys(aturan.kunci));
+  const isi = (k && peta.get(k)) || {};
+  let hasil = baris;
+  for (const tujuan of Object.keys(aturan.isi)) {
+    if (terkunci.includes(tujuan)) continue;
+    const nilai = isi[tujuan] || 0;
+    if (hasil[tujuan] !== nilai) hasil = { ...hasil, [tujuan]: nilai };
+  }
+  return hasil;
+}
+
+/**
+ * Baris (mulai dari 1) yang isinya tidak ada di daftar master. Nilai lama dari server boleh tetap dipakai, kecuali kolom otomatisnya
+ * ikut kosong: itu tanda isinya pernah diketik asal lalu tersimpan sebagai draf.
+ */
+export function barisDiLuarDaftar(rows: Record<string, any>[], col: DynamicColumnDef, pilihan: PilihanMaster | undefined, nilaiLama?: Set<string>): number[] {
+  if (!pilihan || !pilihan.opsi.length) return [];
+  const tujuan = Object.keys(col.isiMaster || {});
+  return rows.flatMap((r, i) => {
+    const v = r[col.key];
+    if (kosong(v) || pilihan.rekaman.has(samakan(v))) return [];
+    const sah = nilaiLama?.has(samakan(v)) && (!tujuan.length || tujuan.some((t) => !kosong(r[t])));
+    return sah ? [] : [i + 1];
+  });
+}
+
+export const samakanTeks = samakan;
+
+/** Pesan bila tabel belum boleh dikirim, atau null bila sudah sah. `columns` = kolom yang tampil. */
 export function periksaTabel(rows: Record<string, any>[], columns: DynamicColumnDef[], config: DynamicTableConfig, wajib: boolean): string | null {
   if (!wajib) return null;
   if (rows.length === 0) return "Minimal 1 baris data wajib diisi atau diunggah dari Excel.";
-  const kolomWajib = columns.filter((c) => c.required && !kolomTerkunci(c, config) && (c.type === "text" || c.type === "select"));
+  const otomatis = kunciOtomatis(columns, config);
+  const kolomWajib = columns.filter((c) => c.required && !kolomTerkunci(c, config) && !otomatis.has(c.key) && (c.type === "text" || c.type === "select"));
   const kurang = kolomWajib.filter((c) => rows.some((r) => kosong(r[c.key])));
   return kurang.length ? `Kolom wajib (${kurang.map((c) => c.label).join(", ")}) harus diisi pada setiap baris.` : null;
 }
@@ -165,7 +286,7 @@ export function cocokkanPreset(tabel: TabelTersimpan, presets: Record<string, Dy
   let terbaik: DynamicTableConfig | null = null;
   let sisa = Infinity;
   for (const p of Object.values(presets)) {
-    const kolom = new Set((p.columns || []).map((c) => c.key));
+    const kolom = new Set([...(p.columns || []).map((c) => c.key), ...kunciOtomatis(p.columns || [], p)]);
     if (![...kunci].every((k) => kolom.has(k))) continue;
     const lebih = kolom.size - kunci.size + (Boolean(p.dynamicGroup) === tabel.g.length > 0 ? 0 : 100);
     if (lebih < sisa) {

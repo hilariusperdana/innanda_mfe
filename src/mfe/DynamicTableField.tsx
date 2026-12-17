@@ -1,15 +1,21 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import * as XLSX from "xlsx";
 import type { AlurkerjaMfeInputProps } from "../shared/types/alurkerja";
-import type { DynamicColumnDef, DynamicTableConfig, SyncTotalRule, TableStatePayload } from "../shared/types/tabel";
+import type { DynamicColumnDef, DynamicTableConfig, IsiDataRule, SyncTotalRule, TableStatePayload } from "../shared/types/tabel";
 import { parseNumber } from "../shared/angka";
+import { buatKlienLaporan } from "../shared/laporan";
 import { bacaPilihan, bacaPreset } from "../shared/masterdata";
-import { bacaTabel, computeRow, createEmptyRow, isiDariExcel, kolomTerkunci, kosong, MAX_CHUNKS, CHUNK_SIZE, periksaTabel, potongIsi } from "../shared/tabel";
+import {
+  bacaTabel, barisDiLuarDaftar, cariKode, computeRow, createEmptyRow, isiDariData, isiDariExcel, isiDariMaster, kolomMaster, kolomTampil, kolomTerkunci, kosong,
+  kunciOtomatis, MAX_CHUNKS, CHUNK_SIZE, periksaTabel, petaIsiData, potongIsi, samakanTeks, type PilihanMaster,
+} from "../shared/tabel";
 import { HURUF, kotakPesan, lencana, tombol, WARNA } from "../shared/tema";
 import { useSesi } from "../shared/useSesi";
 import { useTinggi } from "../shared/useTinggi";
+import CariPilihan from "./CariPilihan";
 
 const PRESET_BAWAAN = "opname_bali"; // dipakai hanya bila field tidak punya konfigurasi sama sekali
+const BATAS_DAFTAR = 25; // lebih dari ini pilihan tampil sebagai isian yang bisa dicari
 
 function parseBool(val: any, fallback?: boolean): boolean | undefined {
   if (typeof val === "boolean") return val;
@@ -81,6 +87,11 @@ function parseSyncRules(val: any): SyncTotalRule | SyncTotalRule[] | undefined {
     if (columnKey && targetField) return { columnKey, targetField };
   }
   return undefined;
+}
+
+function parseIsiData(val: any): IsiDataRule | undefined {
+  const r = parseMaybeJson(val);
+  return r && typeof r === "object" && r.question_id && r.kunci && r.isi ? r : undefined;
 }
 
 function parseSingleColSpec(rawKey: string, rawVal: string): DynamicColumnDef {
@@ -186,6 +197,9 @@ function parseConfig(raw: any, remotePresets?: Record<string, DynamicTableConfig
     columns: mergedCols,
     readOnlyColumns: parseStringList(cfg.readOnlyColumns) ?? base.readOnlyColumns,
     readOnlyGroup: parseBool(cfg.readOnlyGroup, base.readOnlyGroup),
+    sembunyikanKolom: parseStringList(cfg.sembunyikanKolom) ?? base.sembunyikanKolom,
+    sembunyikanKolomKosong: parseStringList(cfg.sembunyikanKolomKosong) ?? base.sembunyikanKolomKosong,
+    isiData: cfg.isiData === undefined ? base.isiData : parseIsiData(cfg.isiData),
     syncTotalToField: parseSyncRules(cfg.syncTotalToField) ?? base.syncTotalToField,
     dynamicGroup: parsedDynGroup !== undefined ? parsedDynGroup : hasExplicitCustom ? undefined : base.dynamicGroup,
     enableExcel: parseBool(cfg.enableExcel, base.enableExcel ?? true),
@@ -281,28 +295,53 @@ export default function DynamicTableField(input: AlurkerjaMfeInputProps) {
 
   const columns = config.columns || [];
   const dynGroup = config.dynamicGroup;
-  const beforeGroupCols = useMemo(() => (dynGroup ? columns.filter((c) => c.position !== "afterGroup") : columns), [columns, dynGroup]);
-  const afterGroupCols = useMemo(() => (dynGroup ? columns.filter((c) => c.position === "afterGroup") : []), [columns, dynGroup]);
 
-  const [pilihanMaster, setPilihanMaster] = useState<Record<string, string[]>>({});
-  const kunciMaster = columns.map((c) => c.optionsMaster || "").join("|");
+  const [master, setMaster] = useState<Record<string, PilihanMaster>>({});
+  const [masterGagal, setMasterGagal] = useState<string[]>([]);
+  const kunciMaster = columns.map((c) => `${c.optionsMaster || ""}/${c.labelMaster || ""}`).join("|");
   useEffect(() => {
     if (!siap || !columns.some((c) => c.optionsMaster)) return undefined;
     let aktif = true;
-    bacaPilihan(columns, input).then((p) => { if (aktif) setPilihanMaster(p); });
+    bacaPilihan(columns, input).then((p) => { if (aktif) { setMaster(p.pilihan); setMasterGagal(p.gagal); } });
     return () => { aktif = false; };
   }, [kunciMaster, siap, token]);
-  const pilihan = (col: DynamicColumnDef): string[] => pilihanMaster[col.key] || col.options || [];
+  const opsi = (col: DynamicColumnDef) => master[col.key]?.opsi || (col.options || []).map((o) => ({ nilai: o, label: "", teks: o }));
 
   const fieldName = item?.name || "dynamicTableData";
   const isReadOnly = Boolean(item?.disabled || config.readOnly);
   const isRequired = Boolean(item?.constraints?.required);
+  const otomatis = useMemo(() => kunciOtomatis(columns, config), [columns, config]);
   const terkunci = (col: DynamicColumnDef) => kolomTerkunci(col, config);
-  // Tahap lanjutan: sebagian kolom berasal dari tahap sebelumnya dan terkunci. Excel hanya boleh mengisi kolom yang terbuka.
-  const adaTerkunci = columns.some((c) => terkunci(c) && c.type !== "formula" && c.type !== "status") || Boolean(dynGroup && config.readOnlyGroup);
-  const hasLockedRequiredCols = columns.some((c) => c.required && terkunci(c));
-  const canAddRemoveRows = !isReadOnly && !hasLockedRequiredCols;
-  const watchedFieldVal = form?.watch ? form.watch(fieldName) : undefined;
+  // Kolom otomatis diisi sistem, jadi tampil terkunci di semua tahap.
+  const tertutup = (col: DynamicColumnDef) => terkunci(col) || otomatis.has(col.key);
+  // Isi tabel yang hanya dibaca bisa datang belakangan, per potongan, dari field lain (mis. pemilih_data.isi_field).
+  const watchedFieldVal = !form?.watch
+    ? undefined
+    : isReadOnly
+      ? [fieldName, `${fieldName}_chunks`, ...Array.from({ length: MAX_CHUNKS - 1 }, (_, i) => `${fieldName}_${i + 2}`)].map((n) => form.watch!(n) ?? "").join("\u0001")
+      : form.watch(fieldName);
+
+  // Saldo atau angka lain dari question, untuk kolom di `isiData`.
+  const kunciIsiData = JSON.stringify((!isReadOnly && config.isiData) || null);
+  const [petaData, setPetaData] = useState<Map<string, Record<string, number>> | null>(null);
+  const [galatData, setGalatData] = useState("");
+  useEffect(() => {
+    const aturan: IsiDataRule | null = JSON.parse(kunciIsiData);
+    if (!aturan || !siap) return undefined;
+    let aktif = true;
+    setGalatData("");
+    buatKlienLaporan(input, { mode: aturan.mode })
+      .jalankan(aturan.question_id, aturan.parameter || {}, aturan.dashboard_id)
+      .then((r) => { if (aktif) setPetaData(petaIsiData(r, aturan)); })
+      .catch((e) => { if (aktif) setGalatData(e?.message || "Sumber data tidak dapat dibaca."); });
+    return () => { aktif = false; };
+  }, [kunciIsiData, siap, token]);
+
+  /** Mengisi kolom otomatis satu baris. Objek yang sama dikembalikan bila tidak ada yang berubah. */
+  const lengkapi = (baris: Record<string, any>, cara: { hanyaKosong?: boolean; kolom?: string } = {}) => {
+    const b = isiDariMaster(baris, columns, master, cara);
+    return config.isiData && petaData ? isiDariData(b, config.isiData, petaData, config.readOnlyColumns) : b;
+  };
 
   const labelText = useMemo(() => {
     if (config.title) return config.title;
@@ -321,6 +360,7 @@ export default function DynamicTableField(input: AlurkerjaMfeInputProps) {
   const lastWrittenRef = useRef("");
   const lastExternalRawRef = useRef("");
   const prevSigRef = useRef("");
+  const nilaiLamaRef = useRef<Record<string, Set<string>>>({});
   // Tabel kosong hanya ditulis ke form bila pengguna sendiri yang menghapus semua baris, bukan saat data belum termuat.
   const dikosongkanRef = useRef(false);
 
@@ -336,9 +376,13 @@ export default function DynamicTableField(input: AlurkerjaMfeInputProps) {
   useEffect(() => {
     if (columns.length === 0) return;
     const raw = readChunkedValue(fieldName, form, alurkerjaParams, input, item);
-    const rawStr = typeof raw === "string" ? raw : raw ? JSON.stringify(raw) : "";
+    // Nilai yang sengaja dikosongkan field lain mengosongkan tabel yang hanya dibaca.
+    const dihapus = isReadOnly && hydratedRef.current && form?.getValues?.(fieldName) === "";
+    const rawStr = dihapus ? "" : typeof raw === "string" ? raw : raw ? JSON.stringify(raw) : "";
     const sigChanged = prevSigRef.current !== configSig;
-    const externalArrived = Boolean(rawStr && rawStr !== lastWrittenRef.current && rawStr !== lastExternalRawRef.current);
+    const externalArrived = isReadOnly
+      ? rawStr !== lastExternalRawRef.current
+      : Boolean(rawStr && rawStr !== lastWrittenRef.current && rawStr !== lastExternalRawRef.current);
     if (!sigChanged && !externalArrived && hydratedRef.current) return;
 
     prevSigRef.current = configSig;
@@ -350,13 +394,34 @@ export default function DynamicTableField(input: AlurkerjaMfeInputProps) {
     const tersimpan = bacaTabel(rawStr);
     if (tersimpan) {
       const g = dynGroup && tersimpan.g.length > 0 ? tersimpan.g : bawaan;
+      for (const c of columns) if (c.optionsMaster) nilaiLamaRef.current[c.key] = new Set(tersimpan.r.map((r) => samakanTeks(r[c.key])));
       setGroupCols(g);
-      setRows(tersimpan.r.map((r) => computeRow(r, columns, g.length)));
+      setRows(tersimpan.r.map((r) => computeRow(isReadOnly ? r : lengkapi(r, { hanyaKosong: true }), columns, g.length)));
       return;
     }
     setGroupCols(bawaan);
-    setRows((prev) => (prev.length > 0 ? prev.map((r) => computeRow(r, columns, bawaan.length)) : isReadOnly ? [] : [createEmptyRow(columns, bawaan.length)]));
+    setRows((prev) => (isReadOnly ? [] : prev.length > 0 ? prev.map((r) => computeRow(r, columns, bawaan.length)) : [createEmptyRow(columns, bawaan.length)]));
   }, [configSig, columns, dynGroup, isReadOnly, watchedFieldVal, fieldName]);
+
+  // Master atau saldo selesai dimuat setelah tabel tampil.
+  useEffect(() => {
+    if (isReadOnly || !hydratedRef.current) return;
+    setRows((prev) => {
+      const baru = prev.map((r) => {
+        const b = lengkapi(r, { hanyaKosong: true });
+        return b === r ? r : computeRow(b, columns, groupCols.length);
+      });
+      return baru.some((b, i) => b !== prev[i]) ? baru : prev;
+    });
+  }, [master, petaData]);
+
+  const tampil = useMemo(() => kolomTampil(columns, config, rows), [columns, config, rows]);
+  const beforeGroupCols = dynGroup ? tampil.filter((c) => c.position !== "afterGroup") : tampil;
+  const afterGroupCols = dynGroup ? tampil.filter((c) => c.position === "afterGroup") : [];
+  // Tahap lanjutan: sebagian kolom berasal dari tahap sebelumnya dan terkunci. Excel hanya boleh mengisi kolom yang terbuka.
+  const dariTahapLain = (c: DynamicColumnDef) => terkunci(c) && !otomatis.has(c.key);
+  const adaTerkunci = tampil.some((c) => dariTahapLain(c) && c.type !== "formula" && c.type !== "status") || Boolean(dynGroup && config.readOnlyGroup);
+  const canAddRemoveRows = !isReadOnly && !tampil.some((c) => c.required && dariTahapLain(c));
 
   const summary = useMemo(() => {
     const colTotals: Record<string, number> = {};
@@ -372,8 +437,12 @@ export default function DynamicTableField(input: AlurkerjaMfeInputProps) {
     if (summary.chunks.length > MAX_CHUNKS) {
       return `Isi tabel melebihi kapasitas (${summary.serialized.length.toLocaleString("id-ID")} dari ${(MAX_CHUNKS * CHUNK_SIZE).toLocaleString("id-ID")} karakter). Kurangi baris atau persingkat keterangan.`;
     }
-    return periksaTabel(rows, columns, config, isRequired);
-  }, [isReadOnly, isRequired, pesanPreset, rows, columns, config, summary]);
+    for (const c of tampil) {
+      const baris = c.type === "select" && !tertutup(c) ? barisDiLuarDaftar(rows, c, master[c.key], nilaiLamaRef.current[c.key]) : [];
+      if (baris.length) return `Pilih ${c.label} dari daftar di baris ${baris.slice(0, 10).join(", ")}${baris.length > 10 ? ", …" : ""}.`;
+    }
+    return periksaTabel(rows, tampil, config, isRequired);
+  }, [isReadOnly, isRequired, pesanPreset, rows, tampil, config, summary, master]);
 
   // Daftarkan aturan ke form supaya tombol kirim benar-benar tertahan selama tabel belum sah.
   const formRef = useRef(form);
@@ -419,7 +488,7 @@ export default function DynamicTableField(input: AlurkerjaMfeInputProps) {
   }, [summary, validationError, fieldName, isReadOnly, config.syncTotalToField]);
 
   const updateCell = (rowIdx: number, key: string, val: any) =>
-    setRows((prev) => prev.map((r, i) => (i === rowIdx ? computeRow({ ...r, [key]: val }, columns, groupCols.length) : r)));
+    setRows((prev) => prev.map((r, i) => (i === rowIdx ? computeRow(lengkapi({ ...r, [key]: val }, { kolom: key }), columns, groupCols.length) : r)));
 
   const updateGroupCell = (rowIdx: number, grpIdx: number, val: number) =>
     setRows((prev) =>
@@ -448,7 +517,8 @@ export default function DynamicTableField(input: AlurkerjaMfeInputProps) {
   };
   const renameGroupCol = (gi: number, name: string) => setGroupCols((prev) => prev.map((v, i) => (i === gi ? name : v)));
 
-  const bisaDiisi = columns.filter((c) => c.type !== "formula" && c.type !== "status");
+  // Kolom otomatis tidak perlu diisi di Excel. Di tahap lanjutan ia tetap ikut, untuk mengenali baris.
+  const bisaDiisi = tampil.filter((c) => c.type !== "formula" && c.type !== "status" && (adaTerkunci || !otomatis.has(c.key)));
 
   const unduhBuku = (matriks: any[][], kolom: DynamicColumnDef[], merges?: XLSX.Range[]) => {
     const ws = XLSX.utils.aoa_to_sheet(matriks);
@@ -466,21 +536,21 @@ export default function DynamicTableField(input: AlurkerjaMfeInputProps) {
       return;
     }
     const contoh = (c: DynamicColumnDef) =>
-      c.type === "number" || c.type === "formula" ? 0 : c.type === "select" ? pilihan(c)[0] || "" : c.type === "status" ? c.matchText || "Sesuai" : c.placeholder || "";
+      c.type === "number" || c.type === "formula" ? 0 : c.type === "select" ? opsi(c)[0]?.nilai || "" : c.type === "status" ? c.matchText || "Sesuai" : c.placeholder || "";
     if (dynGroup) {
-      const akhir = 1 + columns.length + groupCols.length;
+      const akhir = 1 + tampil.length + groupCols.length;
       unduhBuku(
         [
-          ["NO", ...columns.map((c) => c.label), ...groupCols.map(() => dynGroup.groupLabel), dynGroup.totalLabel || "Total"],
-          ["", ...columns.map(() => ""), ...groupCols, ""],
-          [1, ...columns.map(contoh), ...groupCols.map(() => 0), 0],
+          ["NO", ...tampil.map((c) => c.label), ...groupCols.map(() => dynGroup.groupLabel), dynGroup.totalLabel || "Total"],
+          ["", ...tampil.map(() => ""), ...groupCols, ""],
+          [1, ...tampil.map(contoh), ...groupCols.map(() => 0), 0],
         ],
-        columns,
-        [0, ...columns.map((_, i) => i + 1), akhir].map((c) => ({ s: { r: 0, c }, e: { r: 1, c } }))
+        tampil,
+        [0, ...tampil.map((_, i) => i + 1), akhir].map((c) => ({ s: { r: 0, c }, e: { r: 1, c } }))
       );
       return;
     }
-    const urut = [...bisaDiisi, ...columns.filter((c) => !bisaDiisi.includes(c))];
+    const urut = [...bisaDiisi, ...tampil.filter((c) => !bisaDiisi.includes(c) && !otomatis.has(c.key))];
     unduhBuku([urut.map((c) => c.label), urut.map(contoh)], urut);
   };
 
@@ -524,18 +594,20 @@ export default function DynamicTableField(input: AlurkerjaMfeInputProps) {
       }
       const bacaSel = (col: DynamicColumnDef, baris: any[]) => {
         const v = baris[colIndices[col.key]];
-        return col.type === "number" ? parseNumber(v) : String(v ?? "").trim();
+        if (col.type === "number") return parseNumber(v);
+        const teks = String(v ?? "").trim();
+        return col.type === "select" ? cariKode(teks, master[col.key], kolomMaster(col)) ?? teks : teks;
       };
 
       if (adaTerkunci) {
         const ada = bisaDiisi.filter((c) => colIndices[c.key] !== undefined);
         // Baris dikenali dari kolom teks wajib yang terkunci (mis. designator dan uraian).
-        const teksTerkunci = bisaDiisi.filter((c) => terkunci(c) && c.type === "text");
+        const teksTerkunci = bisaDiisi.filter((c) => tertutup(c) && (c.type === "text" || c.optionsMaster));
         const semuaKunci = teksTerkunci.some((c) => c.required) ? teksTerkunci.filter((c) => c.required) : teksTerkunci;
         const kunci = ada.filter((c) => semuaKunci.includes(c)).map((c) => c.key);
-        const isi = ada.filter((c) => !terkunci(c)).map((c) => c.key);
+        const isi = ada.filter((c) => !tertutup(c)).map((c) => c.key);
         if ((semuaKunci.length && !kunci.length) || !isi.length) {
-          const perlu = semuaKunci.length && !kunci.length ? semuaKunci : bisaDiisi.filter((c) => !terkunci(c));
+          const perlu = semuaKunci.length && !kunci.length ? semuaKunci : bisaDiisi.filter((c) => !tertutup(c));
           setUploadInfo({ type: "galat", text: `Kolom ${perlu.map((c) => c.label).join(", ")} tidak ditemukan di Excel. Unduh template, isi kolom yang terbuka, lalu unggah kembali.` });
           return;
         }
@@ -549,7 +621,7 @@ export default function DynamicTableField(input: AlurkerjaMfeInputProps) {
           setUploadInfo({ type: "galat", text: `Tidak ada baris Excel yang cocok dengan tabel ini. Gunakan template dari tombol unduh.` });
           return;
         }
-        setRows(hasil.rows.map((r) => computeRow(r, columns, groupCols.length)));
+        setRows(hasil.rows.map((r) => computeRow(lengkapi(r), columns, groupCols.length)));
         const lewat = hasil.tidakCocok.length;
         setUploadInfo({
           type: lewat ? "peringatan" : "ok",
@@ -588,13 +660,13 @@ export default function DynamicTableField(input: AlurkerjaMfeInputProps) {
         const obj: Record<string, any> = {};
         for (const col of bisaDiisi) {
           const v = colIndices[col.key] === undefined ? (col.type === "number" ? 0 : "") : bacaSel(col, baris);
-          obj[col.key] = v === "" && col.type === "select" && !col.required && !col.optionsMaster ? pilihan(col)[0] || "" : v;
+          obj[col.key] = v === "" && col.type === "select" && !col.required && !col.optionsMaster ? opsi(col)[0]?.nilai || "" : v;
         }
         const teks = bisaDiisi.filter((c) => c.type !== "number" && colIndices[c.key] !== undefined).map((c) => bacaSel(c, baris));
         if (teks.some((t) => /^(total|jumlah|grand\s*total|subtotal)\b/i.test(String(t)))) continue;
         if (dynGroup) obj._g = kolomGrup.map((ci) => parseNumber(baris[ci]));
         if (!teks.some(Boolean) && !(obj._g || []).some((n: number) => n !== 0)) continue;
-        parsedRows.push(computeRow(obj, columns, dynGroup ? grup.length : 0));
+        parsedRows.push(computeRow(lengkapi(obj), columns, dynGroup ? grup.length : 0));
       }
       if (parsedRows.length === 0) {
         setUploadInfo({ type: "galat", text: `Tidak ada baris yang cocok di sheet "${sheetName}". Gunakan template dari tombol unduh sebagai acuan judul kolom.` });
@@ -642,11 +714,19 @@ export default function DynamicTableField(input: AlurkerjaMfeInputProps) {
   const lebarGrup = dynGroup ? groupCols.length + 1 : 0;
   const barisKepala = dynGroup ? 2 : 1;
 
+  const idDaftar = (col: DynamicColumnDef) => `inn-daftar-${fieldName}-${col.key}`;
+  const daftarPanjang = isReadOnly ? [] : tampil.filter((c) => c.type === "select" && !tertutup(c) && opsi(c).length > BATAS_DAFTAR);
+  const peringatanData = [
+    galatData ? `${columns.filter((c) => c.key in (config.isiData?.isi || {})).map((c) => c.label).join(", ") || "Data"} belum bisa diperbarui. ${galatData}` : "",
+    !isReadOnly && masterGagal.length ? `Daftar ${columns.filter((c) => masterGagal.includes(c.key)).map((c) => c.label).join(", ")} belum bisa dimuat dari Master Data.` : "",
+  ].filter(Boolean).join(" ");
+
   const renderDataCell = (row: Record<string, any>, rowIdx: number, col: DynamicColumnDef) => {
     const val = row[col.key];
-    const colRO = isReadOnly || terkunci(col);
+    const colRO = isReadOnly || tertutup(col);
     const kurang = !colRO && isRequired && col.required && kosong(val);
-    const gayaIsian = kurang ? { ...cellInputStyle, borderColor: WARNA.merah } : cellInputStyle;
+    const gayaGalat = { ...cellInputStyle, border: `1px solid ${WARNA.merah}` };
+    const gayaIsian = kurang ? gayaGalat : cellInputStyle;
     const namaSel = `${col.label}, baris ${rowIdx + 1}`;
     if (col.type === "formula") {
       const n = parseNumber(val);
@@ -670,15 +750,32 @@ export default function DynamicTableField(input: AlurkerjaMfeInputProps) {
     }
     if (colRO) return <td key={col.key} style={tdStyle}>{kosong(val) ? "-" : String(val)}</td>;
     if (col.type === "select") {
-      const opts = pilihan(col);
+      const opts = opsi(col);
       const isi = kosong(val) ? "" : String(val);
+      const adaDiDaftar = opts.some((o) => samakanTeks(o.nilai) === samakanTeks(isi));
+      if (opts.length > BATAS_DAFTAR) {
+        const asing = barisDiLuarDaftar([row], col, master[col.key], nilaiLamaRef.current[col.key]).length > 0;
+        return (
+          <td key={col.key} style={tdStyle}>
+            <CariPilihan
+              nilai={isi}
+              idDaftar={idDaftar(col)}
+              namaSel={namaSel}
+              keterangan={adaDiDaftar ? opts.find((o) => samakanTeks(o.nilai) === samakanTeks(isi))?.teks : undefined}
+              gaya={asing ? gayaGalat : gayaIsian}
+              cari={(teks) => cariKode(teks, master[col.key], kolomMaster(col))}
+              onPilih={(v) => updateCell(rowIdx, col.key, v)}
+            />
+          </td>
+        );
+      }
       // Yang terlihat selalu sama dengan yang tersimpan: nilai kosong tampil "Pilih…", nilai lama di luar daftar tetap ditampilkan.
       return (
         <td key={col.key} style={tdStyle}>
           <select aria-label={namaSel} value={isi} onChange={(e) => updateCell(rowIdx, col.key, e.target.value)} style={{ ...gayaIsian, minWidth: 84 }}>
             <option value="">Pilih…</option>
-            {isi && !opts.includes(isi) && <option value={isi}>{isi}</option>}
-            {opts.map((o) => <option key={o} value={o}>{o}</option>)}
+            {isi && !opts.some((o) => o.nilai === isi) && <option value={isi}>{isi}</option>}
+            {opts.map((o) => <option key={o.nilai} value={o.nilai}>{o.teks}</option>)}
           </select>
         </td>
       );
@@ -693,7 +790,7 @@ export default function DynamicTableField(input: AlurkerjaMfeInputProps) {
   const kepalaKolom = (col: DynamicColumnDef) => (
     <th key={col.key} rowSpan={barisKepala} style={{ ...thStyle, minWidth: col.width || 110, ...warnaKepala(col) }}>
       {col.label}
-      {col.required && !isReadOnly && !terkunci(col) && <span style={{ color: col.headerBg ? "#b91c1c" : WARNA.merah }}> *</span>}
+      {col.required && !isReadOnly && !tertutup(col) && <span style={{ color: col.headerBg ? "#b91c1c" : WARNA.merah }}> *</span>}
     </th>
   );
   const pemakaian = Math.round((summary.serialized.length / (MAX_CHUNKS * CHUNK_SIZE)) * 100);
@@ -757,6 +854,14 @@ export default function DynamicTableField(input: AlurkerjaMfeInputProps) {
       </div>
 
       {uploadInfo && <div role="status" style={{ ...kotakPesan(uploadInfo.type), marginBottom: 10 }}>{uploadInfo.text}</div>}
+      {peringatanData && <div role="status" style={{ ...kotakPesan("peringatan"), marginBottom: 10 }}>{peringatanData}</div>}
+
+      {/* Chrome menampilkan kode dan label berdampingan, dan pencariannya mencakup keduanya. */}
+      {daftarPanjang.map((c) => (
+        <datalist key={c.key} id={idDaftar(c)}>
+          {opsi(c).map((o) => <option key={o.nilai} value={o.nilai} label={o.label || undefined} />)}
+        </datalist>
+      ))}
 
       <div className="inn-gulir">
         <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 640 }}>
@@ -793,7 +898,7 @@ export default function DynamicTableField(input: AlurkerjaMfeInputProps) {
           <tbody>
             {rows.length === 0 ? (
               <tr>
-                <td colSpan={1 + columns.length + lebarGrup + (canAddRemoveRows ? 1 : 0)} style={{ ...tdStyle, textAlign: "center", color: WARNA.redup, padding: 16 }}>
+                <td colSpan={1 + tampil.length + lebarGrup + (canAddRemoveRows ? 1 : 0)} style={{ ...tdStyle, textAlign: "center", color: WARNA.redup, padding: 16 }}>
                   {canAddRemoveRows ? "Belum ada data. Pilih “Unggah Excel” atau “+ Tambah Baris”." : "Belum ada data."}
                 </td>
               </tr>

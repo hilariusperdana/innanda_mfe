@@ -10,6 +10,10 @@ const CSS_TEMA = `
 --inn-hijau:#86efac;--inn-hijau-lembut:#12291a;--inn-hijau-garis:#1f4d2e;--inn-kuning:#fbbf24;--inn-kuning-lembut:#2e2410;--inn-kuning-garis:#5c4510;
 --inn-merah:#fca5a5;--inn-merah-lembut:#331717;--inn-merah-garis:#6b2a2a;--inn-seri-1:#297fe4;--inn-seri-2:#d97706;--inn-seri-3:#9061f9;--inn-seri-4:#16a34a}
 .inn-mfe input:focus-visible,.inn-mfe select:focus-visible,.inn-mfe textarea:focus-visible,.inn-mfe button:focus-visible{outline:2px solid var(--inn-utama)!important;outline-offset:1px}
+.inn-cari{position:relative;display:block}
+.inn-cari>input{padding-right:22px!important}
+.inn-cari>input::-webkit-calendar-picker-indicator{opacity:0;cursor:pointer}
+.inn-cari>svg{position:absolute;right:6px;top:50%;width:12px;height:12px;transform:translateY(-50%);pointer-events:none;color:var(--inn-teks)}
 .inn-mfe button:disabled{opacity:.5;cursor:default!important}
 .inn-gulir{width:100%;box-sizing:border-box;overflow:auto;max-height:min(55vh,560px);border:1px solid var(--inn-garis);border-radius:10px}
 .inn-gulir table{border-collapse:separate!important;border-spacing:0}

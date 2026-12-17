@@ -178,21 +178,25 @@ export default function PemilihData(semua) {
         <div className="pdx-status">{cfg.pesanKosong}</div>
       ) : (
         <div className="pdx-pemilih">
-          <input
-            className="pdx-cari"
-            type="text"
-            role="combobox"
-            aria-expanded={buka}
-            aria-controls={idDaftar}
-            aria-label={label || 'Pilih data'}
-            value={cari}
-            placeholder={cfg.placeholder}
-            onChange={(e) => { setCari(e.target.value); setBuka(true); }}
-            onFocus={() => setBuka(true)}
-            onBlur={() => setTimeout(() => setBuka(false), 150)}
-            onKeyDown={tombol}
-            aria-invalid={galatForm ? 'true' : 'false'}
-          />
+          <div className="pdx-kotak">
+            <input
+              className="pdx-cari"
+              type="text"
+              role="combobox"
+              aria-expanded={buka}
+              aria-controls={idDaftar}
+              aria-label={label || 'Pilih data'}
+              value={cari}
+              placeholder={cfg.placeholder}
+              onChange={(e) => { setCari(e.target.value); setBuka(true); }}
+              onFocus={() => setBuka(true)}
+              onClick={() => setBuka(true)}
+              onBlur={() => setTimeout(() => setBuka(false), 150)}
+              onKeyDown={tombol}
+              aria-invalid={galatForm ? 'true' : 'false'}
+            />
+            <svg className="pdx-panah" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 6l4 4 4-4" /></svg>
+          </div>
           {buka && (
             <ul className="pdx-daftar" id={idDaftar} role="listbox" ref={daftarRef}>
               {tersaring.length === 0 && <li className="pdx-status">Tidak ada yang cocok.</li>}

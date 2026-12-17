@@ -3,6 +3,7 @@ import PizZip from "pizzip";
 import { bahanCetak, type BahanCetak } from "./cetak";
 import { barisItem, isiXmlWord, nomorDokumen } from "./isi-dokumen";
 import { bacaMaster, slugTemplate } from "./masterdata";
+import { denganVersi } from "./versi";
 
 declare const __webpack_public_path__: string;
 
@@ -18,7 +19,7 @@ async function cariTemplate(kode: string, rawProps: any, opsi: { slug?: string; 
   } catch {
     /* Master Data tidak terbaca: pakai alamat berikutnya */
   }
-  return [...new Set([dariMaster, opsi.url || "", alamatBawaan(kode)].filter(Boolean))];
+  return [...new Set([dariMaster, opsi.url || "", alamatBawaan(kode)].filter(Boolean).map(denganVersi))];
 }
 
 async function unduhTemplate(alamat: string[], kode: string): Promise<ArrayBuffer> {

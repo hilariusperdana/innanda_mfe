@@ -14,7 +14,11 @@ const berhash = /^[\w-]+\.[0-9a-f]{16,}\.js(\.LICENSE\.txt)?$/;
 // Berkas build ini = semua yang dirujuk remoteEntry.js serta index.html dan skrip utamanya.
 const halaman = readFileSync(resolve(docs, "index.html"), "utf8");
 const utama = [...halaman.matchAll(/src="?([^"\s>]+\.js)/g)].map((m) => readFileSync(resolve(docs, m[1]), "utf8"));
-const rujukan = [readFileSync(resolve(docs, "remoteEntry.js"), "utf8"), halaman, ...utama].join("\n");
+const pintu = readFileSync(resolve(docs, "remoteEntry.js"), "utf8");
+const rujukan = [pintu, halaman, ...utama].join("\n");
+// Sama dengan __webpack_hash__ di komponen; dibandingkan di shared/versi.ts untuk mengenali halaman yang masih memakai rilis lama.
+const versi = /\.h=\(\)=>"([0-9a-f]{16,})"/.exec(pintu)?.[1];
+if (!versi) throw new Error("Versi build tidak ditemukan di remoteEntry.js; pemeriksaan versi di shared/versi.ts tidak akan jalan.");
 const semua = readdirSync(docs).filter((f) => berhash.test(f));
 const berkas = semua.filter((f) => rujukan.includes(f.split(".")[1])).sort();
 
@@ -22,7 +26,7 @@ const lama = existsSync(catatan) ? JSON.parse(readFileSync(catatan, "utf8")) : [
 const sama = lama[0] && JSON.stringify(lama[0].berkas) === JSON.stringify(berkas);
 // Rilis sebelum ada catatan: anggap semua berkas lain sebagai satu rilis lama.
 if (!lama.length && semua.length > berkas.length) lama.push({ berkas: semua.filter((f) => !berkas.includes(f)) });
-const rilis = sama ? lama : [{ berkas }, ...lama].slice(0, SIMPAN);
+const rilis = sama ? [{ versi, berkas }, ...lama.slice(1)] : [{ versi, berkas }, ...lama].slice(0, SIMPAN);
 
 const dipakai = new Set(rilis.flatMap((r) => r.berkas));
 const dibuang = semua.filter((f) => !dipakai.has(f));

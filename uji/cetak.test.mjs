@@ -34,7 +34,11 @@ test("cetak surat jalan: ukuran halaman, kop, watermark, dan penutup mengikuti t
   assert.equal(logo.style.position, "");
   assert.deepEqual([watermark.style.position, watermark.style.zIndex, watermark.style.left], ["absolute", "-1", "50%"]);
   const penutup = doc.querySelector(".tempel");
-  for (const t of ["CATATAN :", "Barang diterima lengkap.", "17 Desember 2026", "PENERIMA", "Budi Contoh", "PEMBERI", "MENGETAHUI"]) assert.ok(penutup.textContent.includes(t), t);
+  for (const t of ["CATATAN :", "Barang diterima lengkap.", "17 Desember 2026", "PENERIMA", "Budi Contoh", "PEMBERI", "Febri", "MENGETAHUI", "Anwar"]) assert.ok(penutup.textContent.includes(t), t);
+  // Nama berdiri tepat di bawah jabatannya, di atas titik-titik.
+  const [jabatan, nama] = [...penutup.querySelectorAll("table")].at(-1).rows;
+  const isi = (tr) => [...tr.cells].map((c) => c.textContent.trim()).filter((t) => t && t !== "(" && t !== ")");
+  assert.deepEqual([isi(jabatan), isi(nama)], [["PENERIMA", "PEMBERI", "MENGETAHUI"], ["Budi Contoh", "Febri", "Anwar"]]);
   assert.ok(!doc.body.textContent.includes("${"));
 });
 
