@@ -193,11 +193,11 @@ function normalizeLiveList(json: any, defaultStatus: Status): HistoryRecord[] {
     .filter(Boolean) as HistoryRecord[];
 }
 
-/** Dokumen yang bisa dibuat dari suatu proses, hanya bila nomornya sudah terbit. Salinan uji memakai key asli + akhiran. */
+/** Dokumen yang bisa dibuat dari suatu proses, hanya bila nomornya sudah terbit. Salinan uji memakai key asli + akhiran. Proses sebelum 18 Des 2026 berkode PRxx, sesudahnya Txx. */
 const dokumenProses = ({ process_key: key, variables: v }: HistoryRecord): string[] => {
   const ada = (...nama: string[]) => nama.some((n) => !kosong(v[n]));
-  if (key.startsWith("PR03_PengadaanMaterial")) return [ada("pr_id") && "PR", ada("po_id") && "PO"].filter(Boolean) as string[];
-  return /^PR(09|13)_/.test(key) && ada("no_invoice", "nomorInvoice", "no_invoice_retensi") ? ["INVOICE"] : [];
+  if (/^(PR|T)03_PengadaanMaterial/.test(key)) return [ada("pr_id") && "PR", ada("po_id") && "PO"].filter(Boolean) as string[];
+  return /^(PR|T)(09|13)_/.test(key) && ada("no_invoice", "nomorInvoice", "no_invoice_retensi") ? ["INVOICE"] : [];
 };
 
 export default function HistoryViewerPage(rawProps?: any) {
