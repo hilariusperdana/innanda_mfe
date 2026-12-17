@@ -1,5 +1,6 @@
-// Mengambil template Word, mengisinya, lalu mengunduh atau mencetaknya di browser.
+// Mengambil template Word, mengisinya, lalu mengunduhnya. Tampilan cetaknya di cetak.ts.
 import PizZip from "pizzip";
+import { bahanCetak, type BahanCetak } from "./cetak";
 import { barisItem, isiXmlWord, nomorDokumen } from "./isi-dokumen";
 import { bacaMaster, slugTemplate } from "./masterdata";
 
@@ -32,11 +33,12 @@ async function unduhTemplate(alamat: string[], kode: string): Promise<ArrayBuffe
   throw new Error(`Template ${kode} tidak bisa diunduh. Periksa alamatnya di Master Template Dokumen.`);
 }
 
-export interface Dokumen {
+export interface Dokumen extends BahanCetak {
   blob: Blob;
   namaBerkas: string;
   xml: string;
   kosong: string[];
+  meluap: boolean;
 }
 
 export async function buatDokumen(
@@ -51,14 +53,15 @@ export async function buatDokumen(
   const zip = new PizZip(buffer);
   const kosong = new Set<string>();
   let xml = "";
+  let meluap = false;
   for (const path of Object.keys(zip.files).filter((f) => /^word\/(document|header\d*|footer\d*)\.xml$/i.test(f))) {
     const hasil = isiXmlWord(zip.file(path)?.asText() || "", data, items);
     hasil.kosong.forEach((k) => kosong.add(k));
     zip.file(path, hasil.xml);
-    if (path.toLowerCase() === "word/document.xml") xml = hasil.xml;
+    if (path.toLowerCase() === "word/document.xml") ({ xml, meluap } = hasil);
   }
   const blob = zip.generate({ type: "blob", mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" });
-  return { blob, namaBerkas: `${kode}_${nomorDokumen(kode, data)}.docx`, xml, kosong: [...kosong] };
+  return { blob, namaBerkas: `${kode}_${nomorDokumen(kode, data)}.docx`, xml, kosong: [...kosong], meluap, ...bahanCetak(zip, xml) };
 }
 
 export function unduhBlob(blob: Blob, nama: string): void {
@@ -70,49 +73,4 @@ export function unduhBlob(blob: Blob, nama: string): void {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
-const W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
-const anak = (el: Element, nama: string) => [...el.children].filter((c) => c.namespaceURI === W && c.localName === nama);
-
-/** Menggambar paragraf dan tabel Word di jendela cetak. Semua teks dimasukkan lewat textContent. */
-export function cetakDokumen(xml: string, judul: string): void {
-  const win = window.open("", "_blank", "width=900,height=900");
-  if (!win) throw new Error("Pop-up diblokir browser. Izinkan pop-up, atau pakai tombol unduh Word.");
-  const doc = win.document;
-  doc.title = judul.replace(/\.docx$/i, "");
-  const gaya = doc.createElement("style");
-  gaya.textContent = "body{font:13px/1.5 Arial,sans-serif;color:#111;padding:32px}p{margin:0 0 6px}table{width:100%;border-collapse:collapse;margin:10px 0 16px}td{border:1px solid #b5b5b5;padding:5px 8px;vertical-align:top}td p{margin:0}tr{break-inside:avoid}";
-  doc.head.appendChild(gaya);
-
-  const paragraf = (p: Element, wadah: Element) => {
-    const el = doc.createElement("p");
-    for (const r of [...p.getElementsByTagNameNS(W, "r")]) {
-      const span = doc.createElement("span");
-      span.textContent = [...r.getElementsByTagNameNS(W, "t")].map((t) => t.textContent).join("");
-      const sifat = anak(r, "rPr")[0];
-      if (sifat && anak(sifat, "b").length) span.style.fontWeight = "700";
-      const ukuran = Number(sifat && anak(sifat, "sz")[0]?.getAttributeNS(W, "val"));
-      if (ukuran) span.style.fontSize = `${ukuran / 2}pt`;
-      el.appendChild(span);
-    }
-    wadah.appendChild(el);
-  };
-  const isi = (el: Element, wadah: Element) => {
-    for (const c of [...el.children]) {
-      if (c.localName === "p") paragraf(c, wadah);
-      else if (c.localName === "tbl") {
-        const tabel = doc.createElement("table");
-        for (const tr of anak(c, "tr")) {
-          const baris = tabel.insertRow();
-          for (const tc of anak(tr, "tc")) isi(tc, baris.insertCell());
-        }
-        wadah.appendChild(tabel);
-      }
-    }
-  };
-  const badan = new DOMParser().parseFromString(xml, "application/xml").getElementsByTagNameNS(W, "body")[0];
-  if (badan) isi(badan, doc.body);
-  win.focus();
-  setTimeout(() => win.print(), 250);
 }

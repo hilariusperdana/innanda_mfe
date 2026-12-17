@@ -1,6 +1,7 @@
 import React, { useMemo, useRef, useState } from "react";
 import type { AlurkerjaMfeInputProps } from "../shared/types/alurkerja";
-import { buatDokumen, cetakDokumen, unduhBlob, type Dokumen } from "../shared/dokumen";
+import { cetakDokumen } from "../shared/cetak";
+import { buatDokumen, unduhBlob, type Dokumen } from "../shared/dokumen";
 import { judulPenanda } from "../shared/isi-dokumen";
 import { HURUF, kotakPesan, tombol, WARNA } from "../shared/tema";
 import { useTinggi } from "../shared/useTinggi";
@@ -54,11 +55,11 @@ export default function DocGeneratorField(rawProps: AlurkerjaMfeInputProps) {
       const d = await buatDokumen(templateCode, vars, rawProps, { slug: cfg.masterDataSlug, url: cfg.templateUrl, buffer: customBuf?.buffer, namaTabel: cfg.tableField });
       const pesan = tindakan(d);
       form?.setValue?.(fieldName, d.namaBerkas, { shouldDirty: true });
-      setStatus(
-        d.kosong.length
-          ? { type: "peringatan", text: `${pesan} Belum ada data untuk: ${[...new Set(d.kosong.map(judulPenanda))].join(", ")}. Di dokumen ditulis "-"; lengkapi form lalu buat ulang.` }
-          : { type: "ok", text: pesan }
-      );
+      const catatan = [
+        d.kosong.length ? `Belum ada data untuk: ${[...new Set(d.kosong.map(judulPenanda))].join(", ")}. Di dokumen ditulis "-"; lengkapi form lalu buat ulang.` : "",
+        d.meluap ? "Isinya terlalu banyak untuk satu halaman. Bagi barangnya ke dua dokumen." : "",
+      ].filter(Boolean);
+      setStatus({ type: catatan.length ? "peringatan" : "ok", text: [pesan, ...catatan].join(" ") });
     } catch (err: any) {
       setStatus({ type: "galat", text: err?.message || "Dokumen gagal dibuat." });
     } finally {
@@ -86,7 +87,7 @@ export default function DocGeneratorField(rawProps: AlurkerjaMfeInputProps) {
         <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
           <input ref={fileInputRef} type="file" accept=".docx" onChange={handleCustomTemplateUpload} style={{ display: "none" }} />
           <button type="button" disabled={busy} onClick={() => fileInputRef.current?.click()} style={tombol("biasa")}>Ganti Template</button>
-          <button type="button" disabled={busy} onClick={() => jalankan((d) => { cetakDokumen(d.xml, d.namaBerkas); return "Jendela cetak dibuka."; })} style={tombol("lembut")}>Cetak / PDF</button>
+          <button type="button" disabled={busy} onClick={() => jalankan((d) => { cetakDokumen(d.xml, d.namaBerkas, d); return "Jendela cetak dibuka."; })} style={tombol("lembut")}>Cetak / PDF</button>
           <button type="button" disabled={busy} onClick={() => jalankan((d) => { unduhBlob(d.blob, d.namaBerkas); return `${d.namaBerkas} diunduh.`; })} style={tombol("utama")}>{busy ? "Memproses…" : `Unduh ${templateCode} (Word)`}</button>
         </div>
       </div>

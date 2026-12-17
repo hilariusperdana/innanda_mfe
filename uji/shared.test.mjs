@@ -90,4 +90,5 @@ test("dokumen: baris item diulang, nama variabel form dikenali, kosong ditulis s
   assert.ok(!/DEMO|DUMMY/i.test(h.xml));
   assert.equal(nomorDokumen("PO", vars), "PO_001");
   assert.equal(nomorDokumen("INVOICE", {}), "Tanpa-Nomor");
+  assert.equal(nomorDokumen("SURAT_JALAN", { sj_id: "SJ-20261217-7343", project_id: "PRJ-001" }), "SJ-20261217-7343");
 });

@@ -1,0 +1,32 @@
+// Alat bantu uji cetak: mengisi template di templates/ dengan data rekaan, lalu menjalankan cetakDokumen di DOM tiruan (jsdom).
+import { readFileSync } from "node:fs";
+import { JSDOM } from "jsdom";
+import PizZip from "pizzip";
+import { barisItem, isiXmlWord } from "../src/shared/isi-dokumen.ts";
+
+const barang = (n) => Array.from({ length: n }, (_, i) => ({ d: `KBL-${i + 1}`, u: `Kabel udara <${i + 1}> & aksesori`, s: "Meter", _g: [100 + i], permintaan: 100 + i, unit_price: 12500, amount: 12500 * (100 + i), ket: `Haspel ${i + 1}` }));
+export const DATA = {
+  PR: { pr_id: "PR-001", project_id: "PRJ-001", vendor: "CV Contoh & Rekan", dokumenBOQ: JSON.stringify({ g: ["A"], r: barang(3) }) },
+  PO: { po_id: "PO-001", pr_id: "PR-001", tanggalPO: "17-12-2026", vendor: "CV Contoh", totalNilaiPO: 3787500, nilaiPpn: 416625, grandTotal: "4204125", dokumenBOQVendor: JSON.stringify({ g: ["A"], r: barang(3) }) },
+  INVOICE: { no_invoice: "INV-001", tanggalInvoice: "17-12-2026", provider: "Provider Contoh", project_id: "PRJ-001", nilaiJual: 10000000, dpp: 9009009, ppn: 990991 },
+};
+export const dataSuratJalan = (n, ubah = {}) => ({
+  sj_id: "SJ-20261217-7343", proyekSJ: "Cluster Pondok Indah RW 03", pekerjaanSJ: "Pemasangan tiang dan kabel udara", lokasiSJ: "Jakarta Selatan", catatanCetakSJ: "Barang diterima lengkap.",
+  tanggalSJ: "17 Desember 2026", namaPengambil: "Budi Contoh", tabelSJ: JSON.stringify({ r: barang(n) }), ...ubah,
+});
+
+export function isiTemplate(kode, vars, namaTabel) {
+  const zip = new PizZip(readFileSync(new URL(`../templates/${kode}.docx`, import.meta.url)));
+  return { zip, ...isiXmlWord(zip.file("word/document.xml").asText(), vars, barisItem(vars, namaTabel)) };
+}
+
+/** Menjalankan fungsi cetak di jendela tiruan; `cetak` mencatat kapan print() dipanggil. */
+export function jendelaTiruan() {
+  const { window } = new JSDOM("");
+  const catatan = { cetak: 0 };
+  window.focus = () => {};
+  window.print = () => { catatan.cetak += 1; };
+  globalThis.DOMParser = window.DOMParser;
+  globalThis.window = { open: () => window };
+  return { window, catatan, html: () => window.document.documentElement.outerHTML };
+}

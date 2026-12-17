@@ -14,7 +14,7 @@ Komponen Micro Frontend untuk workspace AlurKerja PT Innanda Indah: field form B
 | `component_name` | Jenis | Kegunaan | Source |
 |---|---|---|---|
 | `dynamic_table` | Field form | Tabel yang kolomnya diatur dari preset Master Data: BOQ, logistik, PO, opname, RAB, daftar site | `src/mfe/DynamicTableField.tsx` |
-| `doc_generator` | Field form | Membuat dokumen Word atau PDF (PR, PO, Invoice) dari data proses | `src/mfe/DocGeneratorField.tsx` |
+| `doc_generator` | Field form | Membuat dokumen Word atau PDF (PR, PO, Invoice, Surat Jalan) dari data proses | `src/mfe/DocGeneratorField.tsx` |
 | `pemilih_data` | Field form | Memilih satu baris Database Table atau question, lalu mengisi field lain | `src/mfe/pemilih-data/` |
 | `dokumen_boq` | Field form | BOQ versi awal. Masih dipakai pengadaan non-project; form baru pakai `dynamic_table` | `src/mfe/DokumenBoqField.tsx` |
 | `opname_table_field` | Field form | Opname versi awal. Form baru pakai `dynamic_table` | `src/mfe/OpnameTableField.tsx` |
@@ -115,7 +115,11 @@ Penanda di template Word ditulis `${nama}` atau `{{nama}}`:
 - **Data umum:** nama variabel form, atau nama baku seperti `pr_id`, `po_id`, `no_invoice`, `project_id`, `vendor`, `tanggal_po`, `grand_total_po`, `nilai_jual`, `dpp`, `ppn`, `pph`. Padanan ke nama variabel form ada di `SUMBER` (`src/shared/isi-dokumen.ts`).
 - **Rincian item:** baris tabel Word yang memuat `${uraian}`, `${designator}`, atau `${material_code}` diulang untuk setiap baris tabel. Penanda lain di baris itu: `${no}`, `${satuan}`, `${qty}`, `${harga_satuan}`, `${subtotal}`, `${keterangan}`.
 
-Data yang belum ada ditulis `-` dan disebutkan di form. Template bawaan masih sementara, menunggu format resmi (kop, logo, penomoran).
+Data yang belum ada ditulis `-` dan disebutkan di form. Template PR, PO, dan INVOICE masih sementara, menunggu format resmi (kop, logo, penomoran); SURAT_JALAN sudah mengikuti formulir kertas.
+
+**Cetak / PDF:** template yang memuat gambar (mis. logo) dicetak mengikuti format Word-nya; template tanpa gambar dicetak polos. Semua dokumen berukuran A4 portrait.
+
+**Satu halaman:** tabel item yang teks alternatifnya di Word berisi `satu-halaman; baris:25` (SURAT_JALAN) ditambah baris kosong sampai 25. Bila isinya banyak, baris kosong dikurangi, baris dirapatkan, lalu huruf tabel dikecilkan sampai 6 pt supaya tetap satu halaman, sekitar 71 barang bernama satu baris. Lewat dari itu data tetap ditulis semua dan form memberi peringatan.
 
 ### `pemilih_data`
 
@@ -173,12 +177,14 @@ src/
     tabel.ts           hitungan, potongan variabel, pencocokan Excel
     angka.ts           membaca angka format Indonesia
     isi-dokumen.ts     mengisi template Word
+    satu-halaman.ts    menjaga surat jalan tetap satu halaman
+    cetak.ts           menggambar dokumen Word di jendela cetak
     tema.ts            warna, tombol, kotak pesan, kotak tabel bergulir
     useSesi.ts, useTinggi.ts   menunggu token; tinggi mengikuti isi
   pratinjau/         halaman contoh lokal
 templates/           template Word; dibuat ulang dengan `npm run template`
 scripts/rilis.mjs    merapikan docs/ setelah build
-uji/                 uji logika
+uji/                 uji logika; uji/acuan/ = hasil cetak PR, PO, INVOICE yang tidak boleh berubah
 docs/                hasil build, jangan diedit manual
 ```
 

@@ -1,6 +1,7 @@
 // Mengisi template Word (XML) dengan data proses. Tanpa React dan tanpa DOM, jadi bisa diuji.
 // Penanda di template: ${nama} atau {{nama}}. Baris tabel yang memuat penanda item (mis. ${uraian}) diulang per baris tabel.
 import { parseNumber } from "./angka.ts";
+import { pasSatuHalaman } from "./satu-halaman.ts";
 import { bacaTabel, gabungPotongan, kosong, totalGrup } from "./tabel.ts";
 
 // Penanda di template -> nama variabel di form, urut prioritas. Penanda yang tidak terdaftar dicari dengan nama yang sama.
@@ -75,6 +76,8 @@ export interface HasilIsi {
   xml: string;
   /** Penanda yang tidak punya data; di dokumen ditulis "-". */
   kosong: string[];
+  /** Formulir satu halaman yang isinya tetap tidak muat walau huruf tabelnya sudah dikecilkan. */
+  meluap: boolean;
 }
 
 const PENANDA = /\$\{\s*([\w.-]+)\s*\}|\{\{\s*([\w.-]+)\s*\}\}/g;
@@ -96,20 +99,22 @@ export function isiXmlWord(asal: string, vars: Record<string, any>, items: Recor
     });
 
   // Ulangi baris tabel yang memuat penanda item.
+  let barisKosong = "";
   xml = xml.replace(/<w:tr[ >](?:(?!<w:tr[ >]|<\/w:tr>)[\s\S])*<\/w:tr>/g, (tr) => {
     const nama = [...tr.matchAll(PENANDA)].map((m) => m[1] || m[2]);
     if (!nama.some((n) => ["uraian", "designator", "material_code"].includes(n))) return tr;
     const daftar = items.length ? items : [{}];
+    barisKosong = tr.replace(PENANDA, "");
     return daftar.map((b, i) => isi(tr, (n) => (ITEM[n] ? ITEM[n](b, i) : b[n]))).join("");
   });
 
   const umum = (nama: string) => (SUMBER[nama] || [nama]).map((n) => vars[n]).find((v) => !kosong(v));
-  return { xml: isi(xml, umum), kosong: [...hilang] };
+  return { ...pasSatuHalaman(isi(xml, umum), barisKosong), kosong: [...hilang] };
 }
 
 /** Nomor untuk nama berkas, sesuai jenis dokumen. */
 export function nomorDokumen(kode: string, vars: Record<string, any>): string {
-  const urut: Record<string, string[]> = { PR: ["pr_id"], PO: ["po_id"], INVOICE: ["no_invoice"] };
+  const urut: Record<string, string[]> = { PR: ["pr_id"], PO: ["po_id"], INVOICE: ["no_invoice"], SURAT_JALAN: ["sj_id"] };
   for (const p of [...(urut[kode] || []), "project_id"]) {
     const v = (SUMBER[p] || [p]).map((n) => vars[n]).find((x) => !kosong(x));
     if (v) return String(v).replace(/[^A-Za-z0-9_-]+/g, "_").slice(0, 60);
@@ -120,6 +125,7 @@ export function nomorDokumen(kode: string, vars: Record<string, any>): string {
 const JUDUL: Record<string, string> = {
   pr_id: "Nomor PR", po_id: "Nomor PO", no_invoice: "Nomor Invoice", project_id: "Project ID", provider: "Provider", vendor: "Vendor", vendor_id: "Vendor",
   gudang_id: "Gudang tujuan", harga_satuan: "Harga satuan", subtotal: "Subtotal item", qty: "Jumlah item", total_volume: "Jumlah item", uraian: "Uraian item",
+  sj_id: "Nomor surat jalan", proyekSJ: "Proyek", pekerjaanSJ: "Nama pekerjaan", lokasiSJ: "Lokasi", catatanCetakSJ: "Catatan", tanggalSJ: "Tanggal", namaPengambil: "Penerima",
   designator: "Designator item", material_code: "Kode material", nilai_jual: "Nilai jual", dpp: "DPP", ppn: "PPN", pph: "PPh", grand_total_po: "Grand total",
 };
 export const judulPenanda = (n: string): string => JUDUL[n] || n.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
