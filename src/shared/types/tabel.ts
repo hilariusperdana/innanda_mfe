@@ -5,6 +5,8 @@ export interface DynamicColumnDef {
   options?: string[];
   /** Pilihan diambil dari Master Data, format "slug-tabel:kolom" (mis. "Master-Vendor-UZ5rw:vendor_name"). `options` jadi cadangan. */
   optionsMaster?: string;
+  /** Master kedua yang pilihannya ikut ditawarkan, format "slug-tabel:kolom:kolom label". Dipakai selama kode lama masih beredar. */
+  masterTambahan?: string;
   /** Kolom Master Data yang ikut tampil di teks pilihan: "kode · label". Nilai yang tersimpan tetap kodenya. */
   labelMaster?: string;
   /** Saat pilihan berubah, isi kunci baris lain dari rekaman master: { kunciBaris: "kolom_master" }. Kunci boleh bukan kolom (mis. `gid`). */

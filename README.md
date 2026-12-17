@@ -83,9 +83,9 @@ Pakai salah satu:
 | `sembunyikanKolom`, `sembunyikanKolomKosong` | Kolom yang tidak ditampilkan: selalu, atau selama semua barisnya kosong. Datanya tetap tersimpan |
 | `isiData` | Mengisi kolom angka dari hasil question, mis. stok per gudang. Lihat di bawah |
 
-Pengaturan per kolom di preset: `key`, `label`, `type` (`text`, `number`, `select`, `formula`, `status`), `required`, `readOnly`, `total`, `options`, `optionsMaster`, `labelMaster`, `isiMaster`, `formula`, `excelAliases`, `position`, `headerBg`, `width`.
+Pengaturan per kolom di preset: `key`, `label`, `type` (`text`, `number`, `select`, `formula`, `status`), `required`, `readOnly`, `total`, `options`, `optionsMaster`, `masterTambahan`, `labelMaster`, `isiMaster`, `formula`, `excelAliases`, `position`, `headerBg`, `width`.
 
-- **Pilihan dari Master Data:** `optionsMaster` berisi `slug-tabel:kolom`, mis. `Master-Vendor-UZ5rw:vendor_name`. Baris nonaktif dilewati. `options` dipakai bila Master Data tidak terbaca. `labelMaster` menambahkan nama di teks pilihan (`kode · nama`); yang tersimpan tetap kodenya. Lebih dari 25 pilihan tampil sebagai isian yang bisa dicari, dan isi di luar daftar ditolak.
+- **Pilihan dari Master Data:** `optionsMaster` berisi `slug-tabel:kolom`, mis. `Master-Vendor-UZ5rw:vendor_name`. Baris nonaktif dilewati. `options` dipakai bila Master Data tidak terbaca. `masterTambahan` (`slug-tabel:kolom:kolom label`) menambah pilihan dari master kedua, mis. selama kode lama masih dipakai. `labelMaster` menambahkan nama di teks pilihan (`kode · nama`); yang tersimpan tetap kodenya. Lebih dari 25 pilihan tampil sebagai isian yang bisa dicari, dan isi di luar daftar ditolak.
 - **Kolom otomatis:** `isiMaster` di kolom pilihan mengisi kunci baris lain dari rekaman yang dipilih, mis. `{"m": "uraian_material", "u": "satuan"}`. Kunci boleh bukan kolom (mis. `gid` untuk ID gudang). Kolom tujuannya selalu terkunci, tidak perlu diisi di Excel, dan ikut kosong bila pilihannya dihapus.
 - **Angka dari question:** `isiData` mencocokkan isi kolom kunci (tanpa membedakan huruf besar) dan dihitung ulang setiap kunci berubah atau form dibuka. Yang tidak ditemukan menjadi 0; kolom di `readOnlyColumns` tidak disentuh.
 

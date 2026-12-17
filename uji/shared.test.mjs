@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { parseNumber } from "../src/shared/angka.ts";
-import { barisDiLuarDaftar, cariKode, isiDariData, isiDariMaster, kolomTampil, kunciOtomatis, petaIsiData, susunPilihan } from "../src/shared/tabel.ts";
+import { barisDiLuarDaftar, cariKode, isiDariData, isiDariMaster, kolomTampil, kunciOtomatis, petaIsiData, samakanKolom, susunPilihan } from "../src/shared/tabel.ts";
 import { bacaTabel, cocokkanPreset, computeRow, createEmptyRow, evalFormula, gabungPotongan, isiDariExcel, periksaTabel, potongIsi, totalGrup, variabelPotongan } from "../src/shared/tabel.ts";
 import { barisItem, isiXmlWord, nomorDokumen } from "../src/shared/isi-dokumen.ts";
 
@@ -161,4 +161,11 @@ test("dokumen: baris item diulang, nama variabel form dikenali, kosong ditulis s
   assert.equal(nomorDokumen("PO", vars), "PO_001");
   assert.equal(nomorDokumen("INVOICE", {}), "Tanpa-Nomor");
   assert.equal(nomorDokumen("SURAT_JALAN", { sj_id: "SJ-20261217-7343", project_id: "PRJ-001" }), "SJ-20261217-7343");
+});
+
+test("master kedua ikut ditawarkan dengan nama kolom master utama", () => {
+  const lama = samakanKolom([{ material_code: "LAMA-1", nama_material: "Tiang lama", active: true }, { material_code: "LAMA-2", active: false }, { material_code: "MAT-2", nama_material: "Kembar" }], "material_code", "kode", "nama_material", "uraian");
+  const p = susunPilihan([{ kode: "MAT-2", uraian: "Kabel" }, ...lama], "kode", "uraian");
+  assert.deepEqual(p.opsi.map((o) => o.teks), ["LAMA-1 · Tiang lama", "MAT-2 · Kabel"]);
+  assert.equal(cariKode("lama-1", p, "kode"), "LAMA-1");
 });

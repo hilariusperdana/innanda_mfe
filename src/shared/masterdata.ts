@@ -2,7 +2,7 @@
 import type { DynamicColumnDef, DynamicTableConfig } from "./types/tabel.ts";
 import { konfigurasiWorkspace } from "./konfigurasi.ts";
 import { ambilApi, idWorkspace, slugWorkspace } from "./sesi.ts";
-import { kolomMaster, susunPilihan, type PilihanMaster } from "./tabel.ts";
+import { kolomMaster, samakanKolom, susunPilihan, type PilihanMaster } from "./tabel.ts";
 
 export interface BarisMaster {
   id?: string | number;
@@ -69,7 +69,11 @@ export async function bacaPilihan(columns: DynamicColumnDef[], rawProps?: any): 
         const kolom = kolomMaster(c);
         if (!slugTabel || !kolom) return;
         try {
-          const susunan = susunPilihan((await bacaMaster(slugTabel, rawProps)).map(({ data }) => data), kolom, c.labelMaster);
+          const daftar = (await bacaMaster(slugTabel, rawProps)).map(({ data }) => data);
+          const [slugKedua, kolomKedua, labelKedua] = String(c.masterTambahan || "").split(":").map((x) => x.trim());
+          // Master kedua hanya pelengkap: bila tidak terbaca, pilihan utama tetap tampil.
+          const kedua = slugKedua && kolomKedua ? await bacaMaster(slugKedua, rawProps).catch(() => []) : [];
+          const susunan = susunPilihan([...daftar, ...samakanKolom(kedua.map(({ data }) => data), kolomKedua, kolom, labelKedua, c.labelMaster)], kolom, c.labelMaster);
           if (susunan.opsi.length) pilihan[c.key] = susunan;
         } catch {
           gagal.push(c.key); // kolom memakai `options` dari preset

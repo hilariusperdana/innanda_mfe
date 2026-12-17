@@ -133,6 +133,10 @@ export function susunPilihan(daftar: Record<string, any>[], kolom: string, label
   return hasil;
 }
 
+/** Rekaman master kedua disusun ulang memakai nama kolom master utama. */
+export const samakanKolom = (daftar: Record<string, any>[], dari: string, ke: string, labelDari?: string, labelKe?: string): Record<string, any>[] =>
+  daftar.map((d) => ({ active: d.active, status: d.status, status_aktif: d.status_aktif, [ke]: d[dari], ...(labelDari && labelKe ? { [labelKe]: d[labelDari] } : {}) }));
+
 /** Kode persis seperti di master untuk teks yang diketik atau dibaca dari Excel ("mat-0187" atau "MAT-0187 · ONT"), atau null. */
 export function cariKode(teks: any, pilihan: PilihanMaster | undefined, kolom: string): string | null {
   const t = samakan(teks);
