@@ -47,6 +47,7 @@ module.exports = (_env, argv) => ({
         "./opname_table_field": "./src/mfe/OpnameTableField.tsx",
         // Halaman (External Page)
         "./dashboard_viewer": "./src/external-pages/dashboard/Dashboard.jsx",
+        "./document_viewer": "./src/external-pages/DocumentViewerPage.tsx",
         "./history_viewer": "./src/external-pages/HistoryViewerPage.tsx",
         "./table_preset_builder": "./src/external-pages/TablePresetBuilderPage.tsx",
       },
