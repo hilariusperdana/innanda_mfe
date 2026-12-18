@@ -3,6 +3,15 @@ import { kolomAngka, kunciUrut, unduhCsv } from './data';
 
 const PILIHAN = [10, 20, 50, 100];
 
+const kolomProjectId = (nama) => ['project id', 'id project'].includes(String(nama || '').trim().toLowerCase());
+
+const urlPreviewProject = (id) => {
+  const bagian = window.location.pathname.split('/').filter(Boolean);
+  const posApp = bagian.indexOf('app');
+  const akar = posApp > 0 ? `/${bagian.slice(0, posApp).join('/')}/app` : bagian.length ? `/${bagian[0]}/app` : '/app';
+  return `${window.location.origin}${akar}/external-page/preview-project?project_id=${encodeURIComponent(id)}`;
+};
+
 export default function Tabel({ judul, kolom, baris, awal = 10 }) {
   const [cari, setCari] = useState('');
   const [jumlah, setJumlah] = useState(awal);
@@ -55,7 +64,14 @@ export default function Tabel({ judul, kolom, baris, awal = 10 }) {
               <tr key={mulai + i}>
                 {kolom.map((k) => {
                   const v = r[k] === null || r[k] === undefined || r[k] === '' ? '-' : String(r[k]);
-                  return <td key={k} className={angka.has(k) ? 'kanan' : undefined}><div title={v.length > 40 ? v : undefined}>{v}</div></td>;
+                  const tautan = kolomProjectId(k) && v !== '-';
+                  return (
+                    <td key={k} className={angka.has(k) ? 'kanan' : undefined}>
+                      <div title={v.length > 40 ? v : undefined}>
+                        {tautan ? <a className="dbx-tautan" href={urlPreviewProject(v)} target="_blank" rel="noopener noreferrer" title={`Preview project ${v}`}>{v}</a> : v}
+                      </div>
+                    </td>
+                  );
                 })}
               </tr>
             ))}
