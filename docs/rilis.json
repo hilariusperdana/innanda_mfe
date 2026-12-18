@@ -1,5 +1,33 @@
 [
  {
+  "versi": "7cdfee90e11e8480051f",
+  "berkas": [
+   "165.b86cbfdd987b8b9d2d18.js",
+   "227.2afc3f0a5de1b29544f2.js",
+   "227.2afc3f0a5de1b29544f2.js.LICENSE.txt",
+   "286.e30c2dc0e0ccfd41fc18.js",
+   "414.4e777bed978fee687726.js",
+   "427.85e661d9e9ea3bb8648f.js",
+   "454.9a87ae683f80e8a4f48b.js",
+   "468.0292d93c7c919b43bd15.js",
+   "493.6e4c2c5094f1c0025feb.js",
+   "540.01cce75192604bd31305.js",
+   "540.01cce75192604bd31305.js.LICENSE.txt",
+   "652.a9b0ba152b6e9326e03c.js",
+   "690.d0782c859edcedcf943e.js",
+   "759.beeff6aa4e8e48116371.js",
+   "785.3e10a771473c3dc7e01c.js",
+   "839.b5ee108d3969420fd1d8.js",
+   "909.41f086c6cd6abf90471f.js",
+   "959.e0ed0d5d3808fc89f2a7.js",
+   "959.e0ed0d5d3808fc89f2a7.js.LICENSE.txt",
+   "961.83cc72fe0261464d6dd5.js",
+   "961.83cc72fe0261464d6dd5.js.LICENSE.txt",
+   "964.653bd3215916e72a73b1.js",
+   "main.8fb4e00f971add508be2.js"
+  ]
+ },
+ {
   "berkas": [
    "165.8b804f78d1b84298278b.js",
    "227.2afc3f0a5de1b29544f2.js",
@@ -48,31 +76,6 @@
    "961.83cc72fe0261464d6dd5.js.LICENSE.txt",
    "964.60842712d35e35de2196.js",
    "main.e87785150496619633e1.js"
-  ]
- },
- {
-  "berkas": [
-   "165.027082872eaa3be1208d.js",
-   "227.2afc3f0a5de1b29544f2.js",
-   "227.2afc3f0a5de1b29544f2.js.LICENSE.txt",
-   "286.ebd1106181fba82b7432.js",
-   "414.bd765f087c335bed56ba.js",
-   "427.aae598f1e45a6eeea55f.js",
-   "468.44c1708331887c40db9f.js",
-   "540.01cce75192604bd31305.js",
-   "540.01cce75192604bd31305.js.LICENSE.txt",
-   "541.09f11bd46e6a1c9d412b.js",
-   "652.8667d9d68b24413934e3.js",
-   "759.e0b0db4262fb183fba2a.js",
-   "785.3e10a771473c3dc7e01c.js",
-   "861.bd217adee5818d411708.js",
-   "909.41f086c6cd6abf90471f.js",
-   "959.e0ed0d5d3808fc89f2a7.js",
-   "959.e0ed0d5d3808fc89f2a7.js.LICENSE.txt",
-   "961.83cc72fe0261464d6dd5.js",
-   "961.83cc72fe0261464d6dd5.js.LICENSE.txt",
-   "964.8b46b68a7c24fb88e65f.js",
-   "main.e66df692923c2c1ad085.js"
   ]
  }
 ]
