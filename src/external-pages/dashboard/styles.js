@@ -82,6 +82,15 @@ export const CSS = `
 .dbx-pilar em{position:absolute;top:calc(100% - 34px);font-style:normal;font-size:12px;line-height:16px;color:var(--redup);text-align:center;white-space:nowrap}
 .dbx-pilar small{display:block;font-size:12px}
 .dbx-utuh{display:flex;gap:2px;height:10px;margin-bottom:14px;border-radius:999px;overflow:hidden;background:var(--halus)}
+.dbx-donat-bungkus{display:flex;flex-direction:column;align-items:center;gap:10px}
+.dbx-donat{display:block;width:160px;max-width:70%;height:auto;overflow:visible}
+.dbx-donat path,.dbx-donat circle{cursor:default;transition:opacity .15s}
+.dbx-donat path{stroke:var(--kartu);stroke-width:2;stroke-linejoin:round}
+.dbx-donat path:hover,.dbx-donat path:focus,.dbx-donat circle:hover,.dbx-donat circle:focus{opacity:.82;outline:none}
+.dbx-donat text{fill:var(--teks);font-family:inherit}
+.dbx-donat-nilai{font-size:22px;font-weight:600}
+.dbx-donat-label{fill:var(--redup)!important;font-size:11px}
+.dbx-donat-bungkus .dbx-legenda{width:100%}
 .dbx-legenda{display:grid;gap:2px;margin:0;padding:0;list-style:none}
 .dbx-legenda li{display:grid;grid-template-columns:10px minmax(0,1fr) auto 48px;gap:10px;align-items:center;min-height:28px}
 .dbx-legenda i{width:10px;height:10px;border-radius:3px}

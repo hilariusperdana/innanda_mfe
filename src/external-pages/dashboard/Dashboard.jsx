@@ -42,7 +42,7 @@ function Isi({ q, hasil, baris, klik, tip, judul, adaPeriode }) {
     return <Batang baris={hasil.baris} kolomLabel={cfg.x_axis || kolom[0]} kolomNilai={(cfg.y_axis || [kolom[1]])[0]} desimal={desimal} klik={klik} tip={tip} />;
   }
   if (['pie', 'funnel'].includes(q.visualization_type)) {
-    return <Bagian baris={hasil.baris} kolomLabel={cfg.label_column || kolom[0]} kolomNilai={cfg.value_column || kolom[1]} tip={tip} />;
+    return <Bagian baris={hasil.baris} kolomLabel={cfg.label_column || kolom[0]} kolomNilai={cfg.value_column || kolom[1]} tip={tip} jenis={q.visualization_type} />;
   }
   return <Tabel judul={judul} kolom={kolom} baris={hasil.baris} awal={baris} />;
 }
