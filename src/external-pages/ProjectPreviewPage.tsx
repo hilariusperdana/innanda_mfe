@@ -173,6 +173,7 @@ export default function ProjectPreviewPage(rawProps?: any) {
   const { token, siap } = useSesi(propsForApi);
 
   const [projectId, setProjectId] = useState<string>(() => {
+    if (root?.projectId) return String(root.projectId);
     try {
       const sp = new URLSearchParams(window.location.search);
       return sp.get("project_id") || new URLSearchParams(window.location.hash.replace(/^#\??/, "")).get("project_id") || "";
@@ -191,6 +192,8 @@ export default function ProjectPreviewPage(rawProps?: any) {
   const [preview, setPreview] = useState<PreviewState | null>(null);
   const objUrl = useRef<string | null>(null);
 
+  const inline = Boolean(root?.inline);
+  useEffect(() => { if (root?.projectId) setProjectId(String(root.projectId)); }, [root?.projectId]);
   useEffect(() => { setInputId(projectId); }, [projectId]);
   useEffect(() => {
     const t = setInterval(() => setMode(klien.mode()), 1500);
@@ -297,24 +300,28 @@ export default function ProjectPreviewPage(rawProps?: any) {
   return (
     <div className="inn-mfe" style={{ fontFamily: HURUF, color: WARNA.teks, width: "100%", maxWidth: "100%", boxSizing: "border-box" }}>
       <style>{`.dbx-preview-bungkus{max-width:1120px;margin:0 auto;display:grid;gap:14px}.dbx-preview-bungkus table th,.dbx-preview-bungkus table td{box-sizing:border-box}`}</style>
-      <div className="dbx-preview-bungkus">
-        <div style={{ border: `1px solid ${WARNA.garis}`, borderRadius: 16, background: WARNA.kartu, padding: "14px 18px", display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
-          <div>
-            <h2 style={{ margin: 0, fontSize: 18, fontWeight: 600 }}>{judul}</h2>
-            <p style={{ margin: "4px 0 0", fontSize: 12.5, color: WARNA.redup }}>Detail lengkap project, survey, dokumen, material, dan proses.</p>
+      <div className="dbx-preview-bungkus" style={{ maxWidth: inline ? "none" : 1120 }}>
+        {!inline && (
+          <div style={{ border: `1px solid ${WARNA.garis}`, borderRadius: 16, background: WARNA.kartu, padding: "14px 18px", display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
+            <div>
+              <h2 style={{ margin: 0, fontSize: 18, fontWeight: 600 }}>{judul}</h2>
+              <p style={{ margin: "4px 0 0", fontSize: 12.5, color: WARNA.redup }}>Detail lengkap project, survey, dokumen, material, dan proses.</p>
+            </div>
+            <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+              <span style={lencana(mode === "TEST" ? "peringatan" : "ok")}>{mode === "TEST" ? "Data uji (Test)" : "Data Live"}</span>
+              <button type="button" onClick={() => { if (window.history.length > 1) window.history.back(); else window.close(); }} style={tombol("biasa", "halaman")}>Kembali</button>
+              <button type="button" onClick={() => setVersi((v) => v + 1)} style={tombol("utama", "halaman")}>Perbarui</button>
+            </div>
           </div>
-          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-            <span style={lencana(mode === "TEST" ? "peringatan" : "ok")}>{mode === "TEST" ? "Data uji (Test)" : "Data Live"}</span>
-            <button type="button" onClick={() => { if (window.history.length > 1) window.history.back(); else window.close(); }} style={tombol("biasa", "halaman")}>Kembali</button>
-            <button type="button" onClick={() => setVersi((v) => v + 1)} style={tombol("utama", "halaman")}>Perbarui</button>
-          </div>
-        </div>
+        )}
 
-        <form onSubmit={bukaProject} style={{ border: `1px solid ${WARNA.garis}`, borderRadius: 14, background: WARNA.kartu, padding: "12px 16px", display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
-          <span style={{ fontSize: 12.5, color: WARNA.redup }}>Project ID</span>
-          <input value={inputId} onChange={(e) => setInputId(e.target.value)} placeholder="Contoh: PRJ-FS-20261217-6839" style={{ ...inpS, flex: "1 1 280px", maxWidth: 420 }} aria-label="Project ID" />
-          <button type="submit" style={tombol("lembut", "halaman")}>Buka Preview</button>
-        </form>
+        {!inline && (
+          <form onSubmit={bukaProject} style={{ border: `1px solid ${WARNA.garis}`, borderRadius: 14, background: WARNA.kartu, padding: "12px 16px", display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+            <span style={{ fontSize: 12.5, color: WARNA.redup }}>Project ID</span>
+            <input value={inputId} onChange={(e) => setInputId(e.target.value)} placeholder="Contoh: PRJ-FS-20261217-6839" style={{ ...inpS, flex: "1 1 280px", maxWidth: 420 }} aria-label="Project ID" />
+            <button type="submit" style={tombol("lembut", "halaman")}>Buka Preview</button>
+          </form>
+        )}
 
         {galat && <div role="alert" style={kotakPesan("galat")}>{galat}</div>}
         {pesan && <div role="status" style={kotakPesan(pesan.jenis)}>{pesan.teks}</div>}

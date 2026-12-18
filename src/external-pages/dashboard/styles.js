@@ -92,6 +92,7 @@ export const CSS = `
 .dbx-donat-label{fill:var(--redup)!important;font-size:11px}
 .dbx-donat-bungkus .dbx-legenda{width:100%}
 .dbx-tautan{color:var(--utama);font-weight:500;text-decoration:underline;text-underline-offset:2px}
+button.dbx-tautan{background:none;border:0;padding:0;font:inherit;cursor:pointer;text-align:left;color:var(--utama);text-decoration:underline}
 .dbx-tautan:hover{color:var(--teks)}
 .dbx-legenda{display:grid;gap:2px;margin:0;padding:0;list-style:none}
 .dbx-legenda li{display:grid;grid-template-columns:10px minmax(0,1fr) auto 48px;gap:10px;align-items:center;min-height:28px}

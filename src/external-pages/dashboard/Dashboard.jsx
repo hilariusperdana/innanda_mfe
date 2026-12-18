@@ -4,6 +4,7 @@ import { angka, keAngka, keteranganKosong, urutanKolom } from './data';
 import { Bagian, Batang } from './Grafik';
 import Tabel from './Tabel';
 import Periode, { hitungPeriode, JENIS_SAH } from './Periode';
+import ProjectPreviewPage from '../ProjectPreviewPage';
 import { pasangTema } from '../../shared/tema';
 import { useTinggi } from '../../shared/useTinggi';
 import { CSS } from './styles';
@@ -12,6 +13,11 @@ pasangTema();
 
 const JUMLAH = 'Jumlah_Data'; // pembatas baris di query; di sini diganti halaman dan dropdown
 const tanpaNomor = (t) => t.replace(/^\d+(\.\w+)*\s+/, '');
+const PREVIEW_ITEM = {
+  additional_mfe_config: {
+    dashboard_id: '97', q_summary: '879', q_survey: '880', q_docs: '881', q_boq: '882', q_proses: '883', judul: 'Preview Project',
+  },
+};
 
 const ambilConfig = (item) => {
   const c = item?.additional_mfe_config || item?.edit_tabs?.mfeConfig?.additional_mfe_config || {};
@@ -22,7 +28,7 @@ function Kosong({ judul, pesan }) {
   return <div className="dbx-kosong"><b>{judul}</b>{pesan}</div>;
 }
 
-function Isi({ q, hasil, baris, klik, tip, judul, adaPeriode }) {
+function Isi({ q, hasil, baris, klik, tip, judul, adaPeriode, klikProject }) {
   const cfg = q.chart_config || {};
   if (hasil.galat) return <Kosong judul="Data belum bisa ditampilkan" pesan={hasil.galat} />;
   const kolom = urutanKolom(q.query, hasil.baris);
@@ -44,7 +50,7 @@ function Isi({ q, hasil, baris, klik, tip, judul, adaPeriode }) {
   if (['pie', 'funnel'].includes(q.visualization_type)) {
     return <Bagian baris={hasil.baris} kolomLabel={cfg.label_column || kolom[0]} kolomNilai={cfg.value_column || kolom[1]} tip={tip} jenis={q.visualization_type} />;
   }
-  return <Tabel judul={judul} kolom={kolom} baris={hasil.baris} awal={baris} />;
+  return <Tabel judul={judul} kolom={kolom} baris={hasil.baris} awal={baris} onProjectClick={klikProject} />;
 }
 
 function Saringan({ p, nilai, ubah, klien, dashId }) {
@@ -69,7 +75,7 @@ function Saringan({ p, nilai, ubah, klien, dashId }) {
   );
 }
 
-function Rincian({ buka, tutup }) {
+function Rincian({ buka, tutup, klikProject }) {
   const ref = useRef(null);
   useEffect(() => { const d = ref.current; if (buka && !d.open) d.showModal(); if (!buka && d.open) d.close(); }, [buka]);
   return (
@@ -79,7 +85,7 @@ function Rincian({ buka, tutup }) {
           <div className="dbx-judul"><div><h3>{buka.judul}</h3><p>{buka.nilai}</p></div><button type="button" className="dbx-tombol" onClick={tutup}>Tutup</button></div>
           {buka.galat ? <Kosong judul="Rincian belum bisa ditampilkan" pesan={buka.galat} />
             : !buka.hasil ? <div className="dbx-rangka" aria-label="Memuat rincian" />
-              : buka.hasil.length ? <Tabel judul={buka.judul} kolom={buka.kolom} baris={buka.hasil} />
+              : buka.hasil.length ? <Tabel judul={buka.judul} kolom={buka.kolom} baris={buka.hasil} onProjectClick={klikProject} />
                 : <Kosong judul="Tidak ada rincian" pesan="Tidak ada data untuk pilihan ini." />}
         </>
       )}
@@ -105,6 +111,7 @@ export default function Dashboard({ item, props, alurkerjaParams }) {
   const [versi, setVersi] = useState(0);
   const [tip, setTip] = useState(null);
   const [buka, setBuka] = useState(null);
+  const [previewProject, setPreviewProject] = useState(null);
   const pDari = config.param_dari || 'tgl_dari', pSampai = config.param_sampai || 'tgl_sampai';
   const pakaiPeriode = config.filter_periode !== 'tidak';
   const kunciPeriode = `dbx-periode:${dashId}`;
@@ -118,6 +125,13 @@ export default function Dashboard({ item, props, alurkerjaParams }) {
 
   // Ikuti tombol Test/Live di App tanpa perlu memuat ulang halaman.
   useEffect(() => { const t = setInterval(() => setMode(klien.mode()), 1500); return () => clearInterval(t); }, [klien]);
+
+  useEffect(() => {
+    if (!previewProject) return undefined;
+    const h = (e) => { if (e.key === 'Escape') setPreviewProject(null); };
+    window.addEventListener('keydown', h);
+    return () => window.removeEventListener('keydown', h);
+  }, [previewProject]);
 
   useEffect(() => {
     if (!dashId) { setGalat({ jenis: 'konfigurasi', pesan: 'dashboard_id belum diisi di konfigurasi komponen.' }); return undefined; }
@@ -206,13 +220,36 @@ export default function Dashboard({ item, props, alurkerjaParams }) {
           return (
             <section key={k.i} className="dbx-kartu" data-jenis={q.visualization_type} data-muat={!!(muat[q.id] && h)} style={{ '--lebar': k.w }} aria-label={judul}>
               <div className="dbx-judul"><div><h3>{judul}</h3>{q.description && <p>{q.description}</p>}</div></div>
-              {h ? <Isi q={q} hasil={h} baris={ukuran} judul={judul} adaPeriode={!!rentangAktif} tip={tampilTip} klik={k.drill_down?.question_id ? bukaRincian(k, q) : null} /> : <div className="dbx-rangka" aria-label="Memuat data" />}
+              {h ? <Isi q={q} hasil={h} baris={ukuran} judul={judul} adaPeriode={!!rentangAktif} tip={tampilTip} klik={k.drill_down?.question_id ? bukaRincian(k, q) : null} klikProject={setPreviewProject} /> : <div className="dbx-rangka" aria-label="Memuat data" />}
             </section>
           );
         })}
       </div>
       {tip && <div className="dbx-tip" role="status" style={{ left: tip.kiri, top: tip.atas }}><b>{tip.nilai}</b><span>{tip.nama}{tip.catatan ? ` · ${tip.catatan}` : ''}</span></div>}
-      <Rincian buka={buka} tutup={() => setBuka(null)} />
+      <Rincian buka={buka} tutup={() => setBuka(null)} klikProject={setPreviewProject} />
+      {previewProject && (
+        <div
+          role="dialog" aria-modal="true" aria-label={`Preview Project ${previewProject}`}
+          onClick={() => setPreviewProject(null)}
+          style={{ position: 'fixed', inset: 0, zIndex: 9998, background: 'rgba(0,0,0,.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{ width: 'min(1120px, 100%)', maxHeight: '92vh', display: 'flex', flexDirection: 'column', background: 'var(--kartu)', border: '1px solid var(--garis)', borderRadius: 14, overflow: 'hidden', boxShadow: '0 18px 60px rgba(0,0,0,.3)' }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, padding: '12px 18px', borderBottom: '1px solid var(--garis)' }}>
+              <div>
+                <div style={{ fontSize: 15, fontWeight: 600 }}>Preview Project</div>
+                <div style={{ fontSize: 12, color: 'var(--redup)' }}>{previewProject}</div>
+              </div>
+              <button type="button" className="dbx-tombol" onClick={() => setPreviewProject(null)}>Tutup</button>
+            </div>
+            <div style={{ overflow: 'auto', padding: 16, background: 'var(--halus)' }}>
+              <ProjectPreviewPage alurkerjaParams={params} item={PREVIEW_ITEM} projectId={previewProject} inline />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
