@@ -112,7 +112,7 @@ Proses yang membawa tabel ke proses lain harus ikut membawa semua variabel itu.
 
 | Kunci | Isi |
 |---|---|
-| `templateCode` | `PR`, `PO`, `INVOICE`, `SURAT_JALAN`, `SURAT_PENGEMBALIAN` (pengembalian sisa material T-06, format surat jalan), atau `BA_OPNAME_GUDANG` (berita acara opname gudang T-10, format sementara) |
+| `templateCode` | `PR`, `PO`, `INVOICE`, `SURAT_JALAN`, `SURAT_PENGEMBALIAN` (pengembalian sisa material T-06, format surat jalan), atau `BA_OPNAME_GUDANG` (berita acara opname gudang T-10, mengikuti BA resmi Innanda: per gudang dan pemilik, baris per haspel, lima penanda tangan) |
 | `title`, `subtitle` | Teks di form |
 | `tableField` | Variabel tabel untuk rincian item. Bawaan: `dokumenBOQVendor`, `dokumenBOQ`, lalu `tabelRAB` |
 | `gantiTemplate` | `ya` / `tidak` untuk tombol Ganti Template. Bawaan: tampil, kecuali `SURAT_JALAN` yang formatnya sudah resmi |
