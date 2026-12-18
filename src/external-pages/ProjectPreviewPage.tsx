@@ -62,6 +62,48 @@ const labelField = (key?: string): string => {
   return s ? s.charAt(0).toUpperCase() + s.slice(1) : raw;
 };
 
+const URUTAN_DIVISI = ["Survey & Perencanaan", "Admin Project", "Project Manager", "Procurement", "Logistik", "Keuangan", "Lainnya"];
+
+const aturanDivisi: Array<{ nama: string; pola: RegExp }> = [
+  {
+    nama: "Project Manager",
+    pola: /^(file)?(ba(st|ut|material|abd|qc|kh|rekon|preliminary|pb)|punchlist|atpstd|fotoprogress|fotoperbaikan|hasilfinaltest|maincore|abd|cwatp|pmopmatp|rekonstd|rabfinal|draftbaut|bauttagihan)/i,
+  },
+  {
+    nama: "Keuangan",
+    pola: /(invoice|faktur|kwitansi|kuitansi|bayar|pembayaran|transfer|kasbon|petty|lpj|tagihan|kompensasi|jaminan|sbujk|npk|pencairan|rekap.*bulanan|checklist|nota|retensi|dana|konfirmasiprovider)/i,
+  },
+  {
+    nama: "Procurement",
+    pola: /(^filepo($|_|tutup)|dokumenpo|konfirmasivendor|emailpo|bukti.?do|suratkekurangan|^filesph|kontrak|amandemen|^filesp(_|$)|potutup|vendor)/i,
+  },
+  {
+    nama: "Logistik",
+    pola: /(suratjalan|pengembalian|opname|perubahanmaterial|justifikasi|laporanidentifikasi|fotobukti|fotoevidence|fotofisik|bukti.?foto|bukti.?fisik|gudang|stok|evidence)/i,
+  },
+  {
+    nama: "Survey & Perencanaan",
+    pola: /(survey|sitelist|boundary|kmz|skematik|crosssection|^fileapd|apdfase|paketapd|^fileboq|boqsurvey|boqprarekon|boqaktual|boqfinal|boqfase|formsurvey)/i,
+  },
+  {
+    nama: "Admin Project",
+    pola: /(spk|pks|perjanjian|donasi|kom|mom|daftarhadir|izin|buktidasar|baopen|sndkasar|bukti.?keputusan|screenshot|dokumentasi|bak|legalitas|kesanggupan|penetapan|lampiranawal|dokumenpendukung|fotodonasi|buktisosialisasi)/i,
+  },
+];
+
+const divisiDokumen = (doc: DocRow): string => {
+  const field = String(doc.field_name || "");
+  for (const { nama, pola } of aturanDivisi) if (pola.test(field)) return nama;
+  const kode = String(doc.source_code || "").toUpperCase();
+  if (kode === "PR01") return "Survey & Perencanaan";
+  if (kode === "PR02" || kode === "PR12") return "Admin Project";
+  if (kode === "PR03") return "Procurement";
+  if (kode === "PR06" || kode === "PR10") return "Logistik";
+  if (kode === "PR07" || kode === "PR08") return "Project Manager";
+  if (["PR05", "PR09", "PR11", "PR13"].includes(kode)) return "Keuangan";
+  return "Lainnya";
+};
+
 const ukuranFile = (n: unknown): string => {
   const v = Number(n);
   if (!Number.isFinite(v) || v <= 0) return "-";
@@ -188,13 +230,14 @@ export default function ProjectPreviewPage(rawProps?: any) {
   const [mode, setMode] = useState(() => klien.mode());
   const [versi, setVersi] = useState(0);
   const [pesan, setPesan] = useState<{ jenis: "ok" | "peringatan" | "galat" | "info"; teks: string } | null>(null);
+  const [divisiAktif, setDivisiAktif] = useState("Semua");
   const [sibuk, setSibuk] = useState("");
   const [preview, setPreview] = useState<PreviewState | null>(null);
   const objUrl = useRef<string | null>(null);
 
   const inline = Boolean(root?.inline);
   useEffect(() => { if (root?.projectId) setProjectId(String(root.projectId)); }, [root?.projectId]);
-  useEffect(() => { setInputId(projectId); }, [projectId]);
+  useEffect(() => { setInputId(projectId); setDivisiAktif("Semua"); }, [projectId]);
   useEffect(() => {
     const t = setInterval(() => setMode(klien.mode()), 1500);
     return () => clearInterval(t);
@@ -288,8 +331,52 @@ export default function ProjectPreviewPage(rawProps?: any) {
       return true;
     });
   }, [data.docs]);
+  const dokumenPerDivisi = useMemo(() => {
+    const map = new Map<string, DocRow[]>();
+    for (const d of dokumen) {
+      const nama = divisiDokumen(d);
+      if (!map.has(nama)) map.set(nama, []);
+      map.get(nama)!.push(d);
+    }
+    return URUTAN_DIVISI.map((nama) => ({ nama, docs: map.get(nama) || [] })).filter((g) => g.docs.length > 0);
+  }, [dokumen]);
   const progressAngka = Math.max(0, Math.min(100, Number(String(summary?.["Progress Pekerjaan"] || "0").replace(",", ".").replace(/[^0-9.]/g, "")) || 0));
   const judul = config.judul || "Preview Project";
+  const tabDivisi = (aktif: boolean): React.CSSProperties => ({
+    padding: "5px 11px", borderRadius: 9999, border: `1px solid ${aktif ? WARNA.utamaGaris : WARNA.garis}`,
+    background: aktif ? WARNA.utamaLembut : WARNA.kartu, color: aktif ? WARNA.utama : WARNA.teks,
+    fontSize: 12, fontWeight: aktif ? 600 : 500, cursor: "pointer", fontFamily: "inherit",
+  });
+  const tabelDokumen = (rows: DocRow[]) => (
+    <div style={{ overflow: "auto", maxHeight: 420, border: `1px solid ${WARNA.garis}`, borderRadius: 10 }}>
+      <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 720 }}>
+        <thead>
+          <tr>
+            {["Jenis Dokumen", "Nama File", "Proses", "Diunggah", "Ukuran", "Aksi"].map((h) => (
+              <th key={h} style={{ padding: "9px 10px", textAlign: "left", fontSize: 11.5, fontWeight: 600, color: WARNA.redup, background: WARNA.halus, borderBottom: `1px solid ${WARNA.garis}`, whiteSpace: "nowrap" }}>{h}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((d: DocRow, i: number) => (
+            <tr key={`${d.attachment_id}-${i}`} style={{ borderBottom: `1px solid ${WARNA.garis}` }}>
+              <td style={{ padding: "8px 10px", fontSize: 12.5, fontWeight: 500 }}>{labelField(d.field_name)}</td>
+              <td style={{ padding: "8px 10px", fontSize: 12.5, overflowWrap: "anywhere", maxWidth: 280 }}>{d.file_name || "-"}</td>
+              <td style={{ padding: "8px 10px", fontSize: 12, color: WARNA.redup }}>{d.source_code ? `${d.source_code} · ` : ""}{d.source_name || "-"}</td>
+              <td style={{ padding: "8px 10px", fontSize: 12, color: WARNA.redup, whiteSpace: "nowrap" }}>{waktuFile(d.uploaded_at)}</td>
+              <td style={{ padding: "8px 10px", fontSize: 12, color: WARNA.redup, whiteSpace: "nowrap" }}>{ukuranFile(d.file_size)}</td>
+              <td style={{ padding: "8px 10px", whiteSpace: "nowrap" }}>
+                <div style={{ display: "flex", gap: 6 }}>
+                  {urlBisaPreview(d.mime_type, d.file_name) && <button type="button" onClick={() => putarPreview(d)} style={tombol("biasa", "form")}>Preview</button>}
+                  <button type="button" disabled={sibuk === String(d.attachment_id)} onClick={() => unduh(d)} style={tombol("utama", "form")}>{sibuk === String(d.attachment_id) ? "Menyiapkan…" : "Download"}</button>
+                </div>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
 
   const inpS: React.CSSProperties = {
     height: 36, boxSizing: "border-box", padding: "0 12px", fontSize: 13, fontFamily: "inherit",
@@ -371,38 +458,33 @@ export default function ProjectPreviewPage(rawProps?: any) {
               <TabelSederhana kolom={["Kode", "Uraian", "Satuan", "Jenis", "Qty"]} baris={data.boq} kosong="Belum ada data BOQ untuk project ini." />
             </Kartu>
 
-            <Kartu judul="Dokumen Project & Survey" sub={`${dokumen.length} dokumen`}>
+            <Kartu judul="Dokumen Project & Survey" sub={`${dokumen.length} dokumen · dikelompokkan per divisi`}>
               {!dokumen.length ? (
                 <div style={{ fontSize: 13, color: WARNA.redup }}>Belum ada dokumen yang diunggah untuk project/survey ini.</div>
               ) : (
-                <div style={{ overflow: "auto", maxHeight: 480, border: `1px solid ${WARNA.garis}`, borderRadius: 10 }}>
-                  <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 720 }}>
-                    <thead>
-                      <tr>
-                        {["Jenis Dokumen", "Nama File", "Proses", "Diunggah", "Ukuran", "Aksi"].map((h) => (
-                          <th key={h} style={{ padding: "9px 10px", textAlign: "left", fontSize: 11.5, fontWeight: 600, color: WARNA.redup, background: WARNA.halus, borderBottom: `1px solid ${WARNA.garis}`, whiteSpace: "nowrap" }}>{h}</th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {dokumen.map((d: DocRow, i: number) => (
-                        <tr key={`${d.attachment_id}-${i}`} style={{ borderBottom: `1px solid ${WARNA.garis}` }}>
-                          <td style={{ padding: "8px 10px", fontSize: 12.5, fontWeight: 500 }}>{labelField(d.field_name)}</td>
-                          <td style={{ padding: "8px 10px", fontSize: 12.5, overflowWrap: "anywhere", maxWidth: 280 }}>{d.file_name || "-"}</td>
-                          <td style={{ padding: "8px 10px", fontSize: 12, color: WARNA.redup }}>{d.source_code ? `${d.source_code} · ` : ""}{d.source_name || "-"}</td>
-                          <td style={{ padding: "8px 10px", fontSize: 12, color: WARNA.redup, whiteSpace: "nowrap" }}>{waktuFile(d.uploaded_at)}</td>
-                          <td style={{ padding: "8px 10px", fontSize: 12, color: WARNA.redup, whiteSpace: "nowrap" }}>{ukuranFile(d.file_size)}</td>
-                          <td style={{ padding: "8px 10px", whiteSpace: "nowrap" }}>
-                            <div style={{ display: "flex", gap: 6 }}>
-                              {urlBisaPreview(d.mime_type, d.file_name) && <button type="button" onClick={() => putarPreview(d)} style={tombol("biasa", "form")}>Preview</button>}
-                              <button type="button" disabled={sibuk === String(d.attachment_id)} onClick={() => unduh(d)} style={tombol("utama", "form")}>{sibuk === String(d.attachment_id) ? "Menyiapkan…" : "Download"}</button>
-                            </div>
-                          </td>
-                        </tr>
+                <>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 12 }}>
+                    <button type="button" onClick={() => setDivisiAktif("Semua")} style={tabDivisi(divisiAktif === "Semua")}>Semua ({dokumen.length})</button>
+                    {dokumenPerDivisi.map((g) => (
+                      <button key={g.nama} type="button" onClick={() => setDivisiAktif(g.nama)} style={tabDivisi(divisiAktif === g.nama)}>{g.nama} ({g.docs.length})</button>
+                    ))}
+                  </div>
+                  {divisiAktif === "Semua" ? (
+                    <div style={{ display: "grid", gap: 14 }}>
+                      {dokumenPerDivisi.map((g) => (
+                        <div key={g.nama}>
+                          <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
+                            <span style={{ fontSize: 13, fontWeight: 600 }}>{g.nama}</span>
+                            <span style={{ fontSize: 11.5, color: WARNA.redup }}>{g.docs.length} dokumen</span>
+                          </div>
+                          {tabelDokumen(g.docs)}
+                        </div>
                       ))}
-                    </tbody>
-                  </table>
-                </div>
+                    </div>
+                  ) : (
+                    tabelDokumen(dokumenPerDivisi.find((g) => g.nama === divisiAktif)?.docs || [])
+                  )}
+                </>
               )}
             </Kartu>
 

@@ -1,5 +1,34 @@
 [
  {
+  "versi": "1cc5bd9d6b2e89efeb31",
+  "berkas": [
+   "141.befff7a11cd5ea11710f.js",
+   "165.b86cbfdd987b8b9d2d18.js",
+   "186.d6d2669f5a0df57b1d33.js",
+   "227.2afc3f0a5de1b29544f2.js",
+   "227.2afc3f0a5de1b29544f2.js.LICENSE.txt",
+   "286.e30c2dc0e0ccfd41fc18.js",
+   "414.4e777bed978fee687726.js",
+   "454.9a87ae683f80e8a4f48b.js",
+   "468.0292d93c7c919b43bd15.js",
+   "493.6e4c2c5094f1c0025feb.js",
+   "540.01cce75192604bd31305.js",
+   "540.01cce75192604bd31305.js.LICENSE.txt",
+   "645.95dd8874453eb26914c9.js",
+   "652.a9b0ba152b6e9326e03c.js",
+   "707.bb2d80766f428f7fbd55.js",
+   "759.beeff6aa4e8e48116371.js",
+   "785.3e10a771473c3dc7e01c.js",
+   "839.b5ee108d3969420fd1d8.js",
+   "959.e0ed0d5d3808fc89f2a7.js",
+   "959.e0ed0d5d3808fc89f2a7.js.LICENSE.txt",
+   "961.83cc72fe0261464d6dd5.js",
+   "961.83cc72fe0261464d6dd5.js.LICENSE.txt",
+   "964.653bd3215916e72a73b1.js",
+   "main.0b09d0492df533b9d100.js"
+  ]
+ },
+ {
   "versi": "747e2f4e709aaa353b4d",
   "berkas": [
    "141.8af2cd0f9684b16d68e4.js",
@@ -56,34 +85,6 @@
    "961.83cc72fe0261464d6dd5.js.LICENSE.txt",
    "964.653bd3215916e72a73b1.js",
    "main.4cfc211d12a5249ec96a.js"
-  ]
- },
- {
-  "versi": "ae735353d941692196c6",
-  "berkas": [
-   "165.b86cbfdd987b8b9d2d18.js",
-   "227.2afc3f0a5de1b29544f2.js",
-   "227.2afc3f0a5de1b29544f2.js.LICENSE.txt",
-   "286.e30c2dc0e0ccfd41fc18.js",
-   "414.4e777bed978fee687726.js",
-   "427.9ba28b012c7a37a9e22b.js",
-   "454.9a87ae683f80e8a4f48b.js",
-   "468.0292d93c7c919b43bd15.js",
-   "493.6e4c2c5094f1c0025feb.js",
-   "540.01cce75192604bd31305.js",
-   "540.01cce75192604bd31305.js.LICENSE.txt",
-   "652.a9b0ba152b6e9326e03c.js",
-   "690.cdfa8855f9e4b49cb375.js",
-   "759.beeff6aa4e8e48116371.js",
-   "785.3e10a771473c3dc7e01c.js",
-   "839.b5ee108d3969420fd1d8.js",
-   "909.f0fdfff5e93cb34ad38f.js",
-   "959.e0ed0d5d3808fc89f2a7.js",
-   "959.e0ed0d5d3808fc89f2a7.js.LICENSE.txt",
-   "961.83cc72fe0261464d6dd5.js",
-   "961.83cc72fe0261464d6dd5.js.LICENSE.txt",
-   "964.653bd3215916e72a73b1.js",
-   "main.7439ae63ff3e011c56fc.js"
   ]
  }
 ]
