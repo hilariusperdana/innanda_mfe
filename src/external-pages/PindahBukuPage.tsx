@@ -1,13 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { angkaId, parseNumber } from "../shared/angka";
-import { ambilApi, idWorkspace, modeLingkungan, slugWorkspace } from "../shared/sesi";
+import { ambilApi, slugWorkspace } from "../shared/sesi";
+import { konfigurasiWorkspace } from "../shared/konfigurasi";
+import { jalurMaster } from "../shared/masterdata";
 import { HURUF, kotakPesan, pasangTema, tombol, WARNA } from "../shared/tema";
 import { useSesi } from "../shared/useSesi";
 import { useTinggi } from "../shared/useTinggi";
 
 pasangTema();
 
-const TABEL = "trx_pindah_buku";
 const AKUN = ["Bank", "Tunai"] as const;
 
 interface Mutasi {
@@ -52,11 +53,11 @@ export default function PindahBukuPage(rawProps?: any) {
   const item = root?.item || root?.props?.item || root;
   const config = useMemo(() => ambilConfig(item), [item]);
   const slug = slugWorkspace(propsForApi);
-  const tenantId = idWorkspace(slug) || "87";
+  const slugTabel = String(config.tabel || konfigurasiWorkspace(slug).masterPindahBuku || "");
+  const urlRecords = useMemo(() => (slugTabel ? jalurMaster(slugTabel, propsForApi) : ""), [slugTabel, slug, params.token]);
   const { token, siap } = useSesi(propsForApi);
   const akarRef = useTinggi();
 
-  const [mode, setMode] = useState(() => modeLingkungan(slug));
   const [tanggal, setTanggal] = useState(hariIni);
   const [dari, setDari] = useState<(typeof AKUN)[number]>("Bank");
   const [ke, setKe] = useState<(typeof AKUN)[number]>("Tunai");
@@ -67,32 +68,25 @@ export default function PindahBukuPage(rawProps?: any) {
   const [sibuk, setSibuk] = useState(false);
   const [pesan, setPesan] = useState<{ jenis: "ok" | "info" | "peringatan" | "galat"; teks: string } | null>(null);
 
-  const urlRows = `${window.location.origin}/api/v1/report/${encodeURIComponent(tenantId)}/schema/tables/${TABEL}/rows`;
-
-  useEffect(() => {
-    const t = setInterval(() => setMode(modeLingkungan(slug)), 1500);
-    return () => clearInterval(t);
-  }, [slug]);
-
   useEffect(() => {
     if (dari === ke) setKe(dari === "Bank" ? "Tunai" : "Bank");
   }, [dari]);
 
   const muatData = useCallback(async () => {
-    if (!siap) return;
+    if (!siap || !urlRecords) return;
     setMemuat(true);
     try {
-      const res = await ambilApi(`${urlRows}?page=0&limit=30&_sort=tanggal&_order=desc`, { headers: { "x-act-env": mode } }, propsForApi);
+      const res = await ambilApi(`${urlRecords}?paginated=true&page=0&size=100&order=desc&orderBy=created_at`, {}, propsForApi);
       if (!res.ok) throw new Error(res.status === 401 ? "Sesi sudah berakhir, muat ulang halaman." : res.status === 403 ? "Akun Anda tidak punya akses ke data pindah buku." : `Gagal memuat data (HTTP ${res.status}).`);
       const json = await res.json();
-      const rows = json?.data?.rows;
+      const rows = json?.data?.content || json?.data?.records || json?.data || [];
       setBaris(Array.isArray(rows) ? rows : []);
     } catch (e: any) {
       setPesan({ jenis: "galat", teks: e?.message || "Gagal memuat data pindah buku." });
     } finally {
       setMemuat(false);
     }
-  }, [siap, mode, urlRows, token]);
+  }, [siap, urlRecords, token]);
 
   useEffect(() => { muatData(); }, [muatData]);
 
@@ -100,18 +94,19 @@ export default function PindahBukuPage(rawProps?: any) {
     e.preventDefault();
     setPesan(null);
     const n = parseNumber(nominal);
+    if (!urlRecords) { setPesan({ jenis: "galat", teks: "Master Data Pindah Buku belum diatur untuk workspace ini." }); return; }
     if (!tanggal) { setPesan({ jenis: "peringatan", teks: "Tanggal wajib diisi." }); return; }
     if (dari === ke) { setPesan({ jenis: "peringatan", teks: "Akun asal dan tujuan harus berbeda." }); return; }
     if (!(n > 0)) { setPesan({ jenis: "peringatan", teks: "Nominal harus lebih dari 0." }); return; }
     setSibuk(true);
     try {
-      const res = await ambilApi(urlRows, {
-        method: "POST",
-        headers: { "x-act-env": mode },
-        body: JSON.stringify({ rows: [{ tanggal, dari, ke, nominal: n, keterangan: keterangan.trim() || null }] }),
-      }, propsForApi);
+      const isi = { tanggal, dari, ke, nominal: n, keterangan: keterangan.trim() || null };
+      let res = await ambilApi(urlRecords, { method: "POST", body: JSON.stringify(isi) }, propsForApi);
+      if (!res.ok && (res.status === 400 || res.status === 422)) {
+        res = await ambilApi(urlRecords, { method: "POST", body: JSON.stringify({ data: isi }) }, propsForApi);
+      }
       const json = await res.json().catch(() => null);
-      if (!res.ok || !json?.success) {
+      if (!res.ok) {
         const msg = String(json?.message || json?.error || "");
         if (res.status === 401) throw new Error("Sesi sudah berakhir, muat ulang halaman.");
         if (res.status === 403) throw new Error("Akun Anda tidak diizinkan mencatat pindah buku (perlu role Owner/Admin SOP).");
@@ -139,7 +134,7 @@ export default function PindahBukuPage(rawProps?: any) {
       <div style={{ border: `1px solid ${WARNA.garis}`, borderRadius: 14, background: WARNA.kartu, padding: 20 }}>
         <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "baseline", gap: 8, marginBottom: 4 }}>
           <h3 style={{ margin: 0, fontSize: 15, fontWeight: 600 }}>{config.judul || "Pindah Buku"}</h3>
-          <span style={{ fontSize: 12, color: WARNA.redup }}>Khusus Finance · {mode === "TEST" ? "Data uji (Test)" : "Data Live"}</span>
+          <span style={{ fontSize: 12, color: WARNA.redup }}>Khusus Finance</span>
         </div>
         <p style={{ margin: "0 0 14px", fontSize: 12.5, color: WARNA.redup }}>
           Catat perpindahan dana antara rekening <b>Bank</b> dan <b>Tunai</b>. Saldo di tab Saldo &amp; Budget ikut menyesuaikan.

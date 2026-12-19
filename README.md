@@ -21,7 +21,7 @@ Komponen Micro Frontend untuk workspace AlurKerja PT Innanda Indah: field form B
 | `dashboard_viewer` | Halaman | Menampilkan dashboard Analytics dengan filter waktu, tabel dinamis, dan CSV | `src/external-pages/dashboard/` |
 | `history_viewer` | Halaman | Riwayat proses: langkah berjalan, data, tabel, dan unduh dokumen | `src/external-pages/HistoryViewerPage.tsx` |
 | `table_preset_builder` | Halaman | Mengelola preset `dynamic_table` | `src/external-pages/TablePresetBuilderPage.tsx` |
-| `pindah_buku` | Halaman | Form pindah buku Bank ↔ Tunai untuk Finance (menulis ke Database Table `trx_pindah_buku`) | `src/external-pages/PindahBukuPage.tsx` |
+| `pindah_buku` | Halaman | Form pindah buku Bank ↔ Tunai untuk Finance (menulis ke Master Data `Pindah Buku`) | `src/external-pages/PindahBukuPage.tsx` |
 
 Halaman yang terpasang di `innandadev`:
 
