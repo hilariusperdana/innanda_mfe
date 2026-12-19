@@ -9,22 +9,44 @@ const baca = (kunci: string): string | null => {
   }
 };
 
-/** Waktu kedaluwarsa token akses, atau null bila bukan token akses yang masih berlaku (toleransi 5 menit). */
-function berlakuSampai(jwt: string): number | null {
+/** Isi (payload) JWT, atau null bila teks bukan JWT yang bisa dibaca. */
+function isiJwt(jwt?: string | null): any | null {
   try {
-    const isi = JSON.parse(atob(jwt.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
-    const typ = String(isi?.typ || "").toLowerCase();
-    if (typ && typ !== "bearer") return null;
-    const exp = typeof isi?.exp === "number" ? isi.exp : 0;
-    return exp > 0 && exp * 1000 < Date.now() - 300000 ? null : exp;
+    const bagian = String(jwt || "").split(".");
+    if (bagian.length !== 3) return null;
+    const sandi = bagian[1].replace(/-/g, "+").replace(/_/g, "/");
+    return JSON.parse(atob(sandi + "=".repeat((4 - (sandi.length % 4)) % 4)));
   } catch {
     return null;
   }
 }
 
+/** Waktu kedaluwarsa token (detik, klaim exp), atau null bila bukan JWT ber-exp. */
+export function expToken(jwt?: string | null): number | null {
+  const isi = isiJwt(jwt);
+  return typeof isi?.exp === "number" && isi.exp > 0 ? isi.exp : null;
+}
+
+/** True bila token adalah JWT akses yang sudah (atau sebentar lagi) kedaluwarsa. */
+export function tokenKedaluwarsa(jwt?: string | null, kelonggaranDetik = 30): boolean {
+  const exp = expToken(jwt);
+  return exp !== null && exp <= Date.now() / 1000 + kelonggaranDetik;
+}
+
+/** Waktu kedaluwarsa token akses yang masih berlaku (masih segar 30 detik ke depan), atau null. */
+function berlakuSampai(jwt: string): number | null {
+  const isi = isiJwt(jwt);
+  const typ = String(isi?.typ || "").toLowerCase();
+  if (!isi || (typ && typ !== "bearer")) return null;
+  const exp = expToken(jwt);
+  return exp !== null && exp * 1000 > Date.now() + 30000 ? exp : null;
+}
+
 /** Token dari App lebih dulu; pencarian di penyimpanan browser hanya cadangan bila App belum mengirimnya. */
 function daftarToken(rawProps?: any): string[] {
   const langsung = rawProps?.alurkerjaParams?.token;
+  // JWT yang sudah kedaluwarsa tidak dipakai lagi karena server pasti menolaknya.
+  const utama = langsung && !(expToken(langsung) !== null && tokenKedaluwarsa(langsung, 0)) ? langsung : null;
   const daftar = new Map<string, number>();
   const tambah = (teks: string | null) => {
     for (const tok of (teks || "").match(/eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/g) || []) {
@@ -39,7 +61,7 @@ function daftarToken(rawProps?: any): string[] {
     /* penyimpanan diblokir browser */
   }
   const cadangan = [...daftar.entries()].sort((a, b) => b[1] - a[1]).map(([t]) => t);
-  return langsung ? [langsung, ...cadangan.filter((t) => t !== langsung)] : cadangan;
+  return utama ? [utama, ...cadangan.filter((t) => t !== utama)] : cadangan;
 }
 
 export function slugWorkspace(rawProps?: any): string {

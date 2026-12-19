@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { buatKlienLaporan } from "../shared/laporan";
-import { ambilApi } from "../shared/sesi";
+import { ambilApi, tokenKedaluwarsa } from "../shared/sesi";
 import { HURUF, kotakPesan, pasangTema, tombol, WARNA } from "../shared/tema";
-import { useSesi } from "../shared/useSesi";
+import { muatUlangSesi, useJagaSesi, useSesi } from "../shared/useSesi";
 
 pasangTema();
 
@@ -151,6 +151,7 @@ export default function SurveyPreviewPage(rawProps?: any) {
   const qSummary = Number(config.q_survey ?? config.questions?.survey ?? 0);
   const qDocs = Number(config.q_docs ?? config.questions?.docs ?? 0);
   const { token, siap } = useSesi(propsForApi);
+  useJagaSesi(propsForApi);
 
   const [surveyId, setSurveyId] = useState<string>(String(root?.surveyId || ""));
   const [summary, setSummary] = useState<any[]>([]);
@@ -188,6 +189,7 @@ export default function SurveyPreviewPage(rawProps?: any) {
       setSummary(ambil(0));
       setDocs(ambil(1));
       if (errors.length) setGalat(errors[0]);
+      if (tokenKedaluwarsa(token) && hasil.some((h) => h.status === "rejected" && (h as PromiseRejectedResult).reason?.jenis === "sesi")) muatUlangSesi();
     }).finally(() => { if (aktif) setLoading(false); });
     return () => { aktif = false; };
   }, [klien, dashId, surveyId, qSummary, qDocs, mode, versi, siap, token]);

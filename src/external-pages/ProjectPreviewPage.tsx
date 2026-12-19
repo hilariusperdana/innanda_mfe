@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { buatKlienLaporan } from "../shared/laporan";
-import { ambilApi } from "../shared/sesi";
+import { ambilApi, tokenKedaluwarsa } from "../shared/sesi";
 import { HURUF, kotakPesan, lencana, pasangTema, tombol, WARNA } from "../shared/tema";
-import { useSesi } from "../shared/useSesi";
+import { muatUlangSesi, useJagaSesi, useSesi } from "../shared/useSesi";
 
 pasangTema();
 
@@ -213,6 +213,7 @@ export default function ProjectPreviewPage(rawProps?: any) {
     };
   }, [config]);
   const { token, siap } = useSesi(propsForApi);
+  useJagaSesi(propsForApi);
 
   const [projectId, setProjectId] = useState<string>(() => {
     if (root?.projectId) return String(root.projectId);
@@ -262,6 +263,7 @@ export default function ProjectPreviewPage(rawProps?: any) {
       const errors = hasil.filter((h): h is PromiseRejectedResult => h.status === "rejected").map((h) => h.reason?.message || String(h.reason));
       setData({ summary: ambil(0), survey: ambil(1), docs: ambil(2), boq: ambil(3), proses: ambil(4) });
       if (errors.length) setGalat(errors[0]);
+      if (tokenKedaluwarsa(token) && hasil.some((h) => h.status === "rejected" && (h as PromiseRejectedResult).reason?.jenis === "sesi")) muatUlangSesi();
     }).finally(() => { if (aktif) setLoading(false); });
     return () => { aktif = false; };
   }, [klien, dashId, projectId, qids, mode, versi, siap, token]);

@@ -8,6 +8,8 @@ import ProjectPreviewPage from '../ProjectPreviewPage';
 import SurveyPreviewPage from '../SurveyPreviewPage';
 import { pasangTema } from '../../shared/tema';
 import { useTinggi } from '../../shared/useTinggi';
+import { muatUlangSesi, useJagaSesi } from '../../shared/useSesi';
+import { tokenKedaluwarsa } from '../../shared/sesi';
 import { CSS } from './styles';
 
 pasangTema();
@@ -103,6 +105,7 @@ export default function Dashboard({ item, props, alurkerjaParams }) {
   const kunciConfig = JSON.stringify(ambilConfig(item || props?.item)); // App bisa mengirim objek baru dengan isi yang sama
   const config = useMemo(() => JSON.parse(kunciConfig), [kunciConfig]);
   const params = alurkerjaParams || {};
+  useJagaSesi({ alurkerjaParams: params });
   const klien = useMemo(() => buatKlienLaporan({ alurkerjaParams: params }, config), [params.token, params.activeTenant, config]);
   const dashId = config.dashboard_id;
   const akar = useTinggi();
@@ -146,7 +149,7 @@ export default function Dashboard({ item, props, alurkerjaParams }) {
     let aktif = true;
     setGalat(null);
     klien.dashboard(dashId).then((d) => { if (!aktif) return; setDash(d); setTab((t) => t || d.layout_config?.tabs?.[0]?.id || 'semua'); })
-      .catch((e) => aktif && setGalat({ jenis: e.jenis, pesan: e.message }));
+      .catch((e) => { if (!aktif) return; if (e.jenis === 'sesi' && tokenKedaluwarsa(params.token)) muatUlangSesi(); setGalat({ jenis: e.jenis, pesan: e.message }); });
     return () => { aktif = false; };
   }, [klien, dashId, versi]);
 
@@ -171,7 +174,13 @@ export default function Dashboard({ item, props, alurkerjaParams }) {
     const ids = [...new Set(kartu.map((k) => k.question_id))];
     setMuat(Object.fromEntries(ids.map((i) => [i, true])));
     Promise.all(ids.map((id) => klien.jalankan(id, parameter(pertanyaan[id], nilaiPeriode), dashId)
-      .then((b) => ({ baris: b }), (e) => { if (aktif && e.jenis === 'sesi') setGalat({ jenis: 'sesi', pesan: e.message }); return { baris: [], galat: e.message }; })
+      .then((b) => ({ baris: b }), (e) => {
+        if (aktif && e.jenis === 'sesi') {
+          setGalat({ jenis: 'sesi', pesan: e.message });
+          if (tokenKedaluwarsa(params.token)) muatUlangSesi();
+        }
+        return { baris: [], galat: e.message };
+      })
       .then((h) => { if (!aktif) return; setHasil((s) => ({ ...s, [id]: h })); setMuat((s) => ({ ...s, [id]: false })); })))
       .then(() => aktif && setWaktu(new Date()));
     return () => { aktif = false; };
@@ -190,7 +199,10 @@ export default function Dashboard({ item, props, alurkerjaParams }) {
     const dasar = { judul: tanpaNomor(q.title), nilai: nama };
     setTip(null); setBuka(dasar);
     klien.jalankan(k.drill_down.question_id, parameter(rinci || {}, { ...nilaiPeriode, ...isi }), dashId)
-      .then((b) => setBuka({ ...dasar, hasil: b, kolom: urutanKolom(rinci?.query, b) }), (e) => setBuka({ ...dasar, galat: e.message }));
+      .then((b) => setBuka({ ...dasar, hasil: b, kolom: urutanKolom(rinci?.query, b) }), (e) => {
+        if (e.jenis === 'sesi' && tokenKedaluwarsa(params.token)) muatUlangSesi();
+        setBuka({ ...dasar, galat: e.message });
+      });
   };
 
   const ukuran = [10, 20, 50, 100].includes(Number(config.baris_awal)) ? Number(config.baris_awal) : 10;
