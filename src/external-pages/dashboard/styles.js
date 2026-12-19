@@ -16,8 +16,8 @@ export const CSS = `
 .dbx .dbx-tombol{height:34px;padding:0 14px;border:1px solid var(--garis);border-radius:999px;background:var(--kartu);color:var(--teks);font-size:13px;white-space:nowrap}
 .dbx .dbx-tombol:hover:not(:disabled){background:var(--halus)}
 .dbx .dbx-tombol:disabled{opacity:.45;cursor:default}
-.dbx-tab{display:flex;flex-wrap:wrap;gap:8px;overflow-x:auto;overflow-y:hidden;margin-bottom:20px;padding-bottom:2px}
-.dbx .dbx-tab button{display:inline-flex;align-items:center;height:38px;padding:0 18px;border:1px solid var(--garis);border-radius:999px;background:var(--kartu);color:var(--teks);font-size:13.5px;font-weight:500;white-space:nowrap;box-shadow:0 1px 2px rgba(0,0,0,.05);transition:background .15s,border-color .15s,color .15s}
+.dbx-tab{display:flex;gap:8px;width:100%;overflow-x:auto;overflow-y:hidden;margin-bottom:20px;padding-bottom:2px}
+.dbx .dbx-tab button{flex:1 0 auto;display:inline-flex;align-items:center;justify-content:center;height:40px;padding:0 16px;border:1px solid var(--garis);border-radius:999px;background:var(--kartu);color:var(--teks);font-size:13.5px;font-weight:500;white-space:nowrap;box-shadow:0 1px 2px rgba(0,0,0,.05);transition:background .15s,border-color .15s,color .15s}
 .dbx .dbx-tab button:hover{background:var(--halus);border-color:var(--utama)}
 .dbx .dbx-tab button[aria-selected=true]{background:var(--utama);border-color:var(--utama);color:var(--utama-di);font-weight:600;box-shadow:0 2px 8px rgba(0,0,0,.16)}
 .dbx-saring{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:20px}
