@@ -170,7 +170,7 @@ function TabelSederhana({ kolom, baris, kosong }: { kolom: string[]; baris: any[
   if (!baris.length) return <div style={{ fontSize: 13, color: WARNA.redup }}>{kosong}</div>;
   return (
     <div style={{ overflow: "auto", maxHeight: 440, border: `1px solid ${WARNA.garis}`, borderRadius: 10 }}>
-      <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 620, tableLayout: "fixed" }}>
+      <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 760, tableLayout: "fixed" }}>
         <thead>
           <tr>
             {kolom.map((h) => (
@@ -464,8 +464,8 @@ export default function ProjectPreviewPage(rawProps?: any) {
               ) : <div style={{ fontSize: 13, color: WARNA.redup }}>Belum ada data survey/site/BAK untuk project ini.</div>}
             </Kartu>
 
-            <Kartu judul="BOQ & Material" sub={`${data.boq.length} baris barang/material`}>
-              <TabelSederhana kolom={["Kode", "Uraian", "Satuan", "Jenis", "Qty"]} baris={data.boq} kosong="Belum ada data BOQ untuk project ini." />
+            <Kartu judul="BOQ & Material" sub={`${data.boq.length} baris barang/material · Terpakai & sisa berdasarkan laporan harian Admin Project`}>
+              <TabelSederhana kolom={["Kode", "Uraian", "Satuan", "Jenis", "Qty", "Terpakai", "Sisa"]} baris={data.boq} kosong="Belum ada data BOQ untuk project ini." />
             </Kartu>
 
             <Kartu judul="Dokumen Project & Survey" sub={`${dokumen.length} dokumen · dikelompokkan per divisi`}>
