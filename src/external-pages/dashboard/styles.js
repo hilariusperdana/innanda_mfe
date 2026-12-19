@@ -16,10 +16,10 @@ export const CSS = `
 .dbx .dbx-tombol{height:34px;padding:0 14px;border:1px solid var(--garis);border-radius:999px;background:var(--kartu);color:var(--teks);font-size:13px;white-space:nowrap}
 .dbx .dbx-tombol:hover:not(:disabled){background:var(--halus)}
 .dbx .dbx-tombol:disabled{opacity:.45;cursor:default}
-.dbx-tab{display:flex;gap:4px;overflow-x:auto;overflow-y:hidden;border-bottom:1px solid var(--garis);margin-bottom:20px}
-.dbx .dbx-tab button{padding:10px 14px;color:var(--redup);white-space:nowrap;border-bottom:2px solid transparent}
-.dbx .dbx-tab button:hover{color:var(--teks)}
-.dbx .dbx-tab button[aria-selected=true]{color:var(--utama);font-weight:600;border-color:var(--utama)}
+.dbx-tab{display:flex;flex-wrap:wrap;gap:8px;overflow-x:auto;overflow-y:hidden;margin-bottom:20px;padding-bottom:2px}
+.dbx .dbx-tab button{display:inline-flex;align-items:center;height:38px;padding:0 18px;border:1px solid var(--garis);border-radius:999px;background:var(--kartu);color:var(--teks);font-size:13.5px;font-weight:500;white-space:nowrap;box-shadow:0 1px 2px rgba(0,0,0,.05);transition:background .15s,border-color .15s,color .15s}
+.dbx .dbx-tab button:hover{background:var(--halus);border-color:var(--utama)}
+.dbx .dbx-tab button[aria-selected=true]{background:var(--utama);border-color:var(--utama);color:var(--utama-di);font-weight:600;box-shadow:0 2px 8px rgba(0,0,0,.16)}
 .dbx-saring{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:20px}
 .dbx-isian{display:grid;gap:4px;font-size:13px;color:var(--redup)}
 .dbx-periode{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;flex:1 1 100%}
