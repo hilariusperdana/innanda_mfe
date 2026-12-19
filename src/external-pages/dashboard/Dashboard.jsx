@@ -136,6 +136,13 @@ export default function Dashboard({ item, props, alurkerjaParams }) {
   // Ikuti tombol Test/Live di App tanpa perlu memuat ulang halaman.
   useEffect(() => { const t = setInterval(() => setMode(klien.mode()), 1500); return () => clearInterval(t); }, [klien]);
 
+  // Komponen lain di halaman yang sama (mis. pindah buku) bisa meminta kartu saldo dimuat ulang.
+  useEffect(() => {
+    const segarkan = () => setVersi((v) => v + 1);
+    window.addEventListener('innanda_pindah_buku_updated', segarkan);
+    return () => window.removeEventListener('innanda_pindah_buku_updated', segarkan);
+  }, []);
+
   useEffect(() => {
     if (!previewProject && !previewSurvey) return undefined;
     const h = (e) => { if (e.key === 'Escape') { setPreviewProject(null); setPreviewSurvey(null); } };

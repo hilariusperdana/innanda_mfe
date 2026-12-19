@@ -116,6 +116,7 @@ export default function PindahBukuPage(rawProps?: any) {
       setNominal("");
       setKeterangan("");
       await muatData();
+      try { window.dispatchEvent(new Event("innanda_pindah_buku_updated")); } catch { /* abaikan */ }
     } catch (err: any) {
       setPesan({ jenis: "galat", teks: err?.message || "Gagal menyimpan pindah buku." });
     } finally {
