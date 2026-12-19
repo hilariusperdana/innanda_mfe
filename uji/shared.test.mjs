@@ -169,3 +169,11 @@ test("master kedua ikut ditawarkan dengan nama kolom master utama", () => {
   assert.deepEqual(p.opsi.map((o) => o.teks), ["LAMA-1 · Tiang lama", "MAT-2 · Kabel"]);
   assert.equal(cariKode("lama-1", p, "kode"), "LAMA-1");
 });
+
+test("dokumen: tanggal dari form (objek Date) ditulis dd-MM-yyyy, teks tanggal dari engine tetap", () => {
+  const xml = "<w:p><w:t>Tangerang, ${tanggal_invoice}</w:t></w:p><w:p><w:t>${tanggal_po}</w:t></w:p>";
+  const h = isiXmlWord(xml, { tanggalInvoice: new Date(2026, 11, 9), tanggalPO: "17-12-2026" }, []);
+  assert.match(h.xml, /Tangerang, 09-12-2026/);
+  assert.match(h.xml, /17-12-2026/);
+  assert.deepEqual(h.kosong, []);
+});

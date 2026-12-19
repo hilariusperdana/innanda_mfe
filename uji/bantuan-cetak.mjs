@@ -8,7 +8,12 @@ const barang = (n) => Array.from({ length: n }, (_, i) => ({ d: `KBL-${i + 1}`, 
 export const DATA = {
   PR: { pr_id: "PR-001", project_id: "PRJ-001", vendor: "CV Contoh & Rekan", dokumenBOQ: JSON.stringify({ g: ["A"], r: barang(3) }) },
   PO: { po_id: "PO-001", pr_id: "PR-001", tanggalPO: "17-12-2026", vendor: "CV Contoh", totalNilaiPO: 3787500, nilaiPpn: 416625, grandTotal: "4204125", dokumenBOQVendor: JSON.stringify({ g: ["A"], r: barang(3) }) },
-  INVOICE: { no_invoice: "INV-001", tanggalInvoice: "17-12-2026", provider: "Provider Contoh", project_id: "PRJ-001", nilaiJual: 10000000, dpp: 9009009, ppn: 990991 },
+  INVOICE: {
+    no_invoice: "001/IIN-KWT/XII/2026", noSuratPermohonan: "001/IIN/PP/XII/2026", nomorPO: "PO-001", namaProject: "Cluster Contoh RW 01", wilayahProject: "Bekasi",
+    penerimaTagihan: "PT Provider Contoh", alamatPenerimaTagihan: "Jl. Contoh No. 1, Jakarta", keteranganPekerjaanInvoice: "[ Invoice 100% dari PO-001 ]", tanggalInvoice: "17-12-2026",
+    tagihanPokokTeks: "99.866.000", tagihanPpnTeks: "10.985.260", tagihanPphTeks: "2.646.449", nilaiTagihanTeks: "108.204.811",
+    terbilangTagihan: "SERATUS DELAPAN JUTA DUA RATUS EMPAT RIBU DELAPAN RATUS SEBELAS RUPIAH",
+  },
 };
 export const dataSuratJalan = (n, ubah = {}) => ({
   sj_id: "SJ-20261217-7343", proyekSJ: "Cluster Pondok Indah RW 03", pekerjaanSJ: "Pemasangan tiang dan kabel udara", lokasiSJ: "Jakarta Selatan", catatanCetakSJ: "Barang diterima lengkap.",

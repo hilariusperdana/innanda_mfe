@@ -199,6 +199,8 @@ function gambarSetia(doc: Document, badan: Element | undefined, { gambar = {}, g
     else if (aturan === "auto" && baris !== 240) s.lineHeight = String((baris / 240) * 1.2);
     const rata = RATA[atr(cari(sifatP, "jc"))];
     if (rata) s.textAlign = rata;
+    // "Page break before" di Word: dokumen berhalaman banyak (mis. INVOICE: surat permohonan lalu kwitansi).
+    if (aktif(sifatP, "pageBreakBefore")) s.breakBefore = "page";
     const masuk = (...a: string[]) => Number(cariAtr(sifatP, "ind", ...a)) || 0;
     if (masuk("left", "start")) s.marginLeft = pt(masuk("left", "start"));
     if (masuk("right", "end")) s.marginRight = pt(masuk("right", "end"));

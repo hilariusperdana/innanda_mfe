@@ -6,7 +6,7 @@ import { bahanCetak, cetakDokumen } from "../src/shared/cetak.ts";
 import { DATA, dataSuratJalan, isiTemplate, jendelaTiruan } from "./bantuan-cetak.mjs";
 
 const jeda = (ms) => new Promise((r) => setTimeout(r, ms));
-const acuan = (kode) => readFileSync(new URL(`./acuan/${kode}.html`, import.meta.url), "utf8").trim();
+const acuan = (kode) => readFileSync(new URL(`./acuan/${kode}.html`, import.meta.url), "utf8").replace(/\r\n/g, "\n").trim(); // checkout Windows bisa menulis CRLF
 
 function cetak(kode, vars, namaTabel) {
   const { zip, xml } = isiTemplate(kode, vars, namaTabel);
@@ -100,4 +100,14 @@ test("berkas Word: semua template A4 portrait; surat jalan satu penanda per teks
   assert.ok(teks.every((t) => (t.match(/\$\{/g) || []).length <= 1));
   const penanda = [...asal.matchAll(/\$\{([^}]+)\}/g)].map((m) => m[1]).sort();
   assert.deepEqual(penanda, ["catatanCetakSJ", "keterangan", "lokasiSJ", "namaPengambil", "no", "pekerjaanSJ", "proyekSJ", "qty", "satuan", "sj_id", "tanggalSJ", "uraian"]);
+});
+
+test("cetak INVOICE: surat permohonan lalu kwitansi di halaman baru, nomor dan nilai tagihan terisi", () => {
+  const { doc, xml } = cetak("INVOICE", DATA.INVOICE);
+  const baru = [...doc.querySelectorAll("p")].filter((p) => p.style.breakBefore === "page");
+  assert.equal(baru.length, 1);
+  const teks = doc.body.textContent;
+  for (const t of ["Permohonan Pembayaran", "001/IIN/PP/XII/2026", "KWITANSI", "001/IIN-KWT/XII/2026", "108.204.811", "SERATUS DELAPAN JUTA", "PT Provider Contoh"]) assert.ok(teks.includes(t), t);
+  assert.ok(teks.indexOf("Permohonan Pembayaran") < teks.indexOf("KWITANSI"));
+  assert.doesNotMatch(xml, /\$\{/);
 });

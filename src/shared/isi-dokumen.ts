@@ -60,6 +60,8 @@ const aman = (s: any): string =>
 
 const tulis = (nama: string, v: any): string => {
   if (kosong(v)) return "-";
+  // Field tanggal di form yang sedang dibuka memberi objek Date; tulis seperti yang disimpan engine (dd-MM-yyyy).
+  if (v instanceof Date) return isNaN(v.getTime()) ? "-" : [v.getDate(), v.getMonth() + 1].map((x) => String(x).padStart(2, "0")).join("-") + "-" + v.getFullYear();
   return NOMINAL.has(nama) && /^[-\d.,\s]+$/.test(String(v)) ? parseNumber(v).toLocaleString("id-ID", { maximumFractionDigits: 2 }) : String(v).trim();
 };
 

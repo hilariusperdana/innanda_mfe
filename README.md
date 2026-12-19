@@ -127,7 +127,9 @@ Penanda di template Word ditulis `${nama}` atau `{{nama}}`:
 - **Data umum:** nama variabel form, atau nama baku seperti `pr_id`, `po_id`, `no_invoice`, `project_id`, `vendor`, `tanggal_po`, `grand_total_po`, `nilai_jual`, `dpp`, `ppn`, `pph`. Padanan ke nama variabel form ada di `SUMBER` (`src/shared/isi-dokumen.ts`).
 - **Rincian item:** baris tabel Word yang memuat `${uraian}`, `${designator}`, atau `${material_code}` diulang untuk setiap baris tabel. Penanda lain di baris itu: `${no}`, `${satuan}`, `${qty}`, `${harga_satuan}`, `${subtotal}`, `${keterangan}`.
 
-Data yang belum ada ditulis `-` dan disebutkan di form. Template PR, PO, dan INVOICE masih sementara, menunggu format resmi (kop, logo, penomoran); SURAT_JALAN sudah mengikuti formulir kertas.
+Data yang belum ada ditulis `-` dan disebutkan di form. Template PR dan PO masih sementara, menunggu format resmi (kop, logo, penomoran); SURAT_JALAN sudah mengikuti formulir kertas.
+
+**INVOICE** (T-09 Proses Invoice, 19 Des 2026) mengikuti contoh tagihan Innanda ke Fiberstar: halaman 1 Surat Permohonan Pembayaran, halaman 2 Kwitansi, dengan nomor urut yang sama (`001/IIN/PP/…`, `001/IIN-KWT/…`). Faktur pajak tetap dari Coretax. Penanda: `noSuratPermohonan`, `no_invoice`, `penerimaTagihan`, `alamatPenerimaTagihan`, `namaProject`, `keteranganPekerjaanInvoice`, `po_id`, `wilayahProject`, `tagihanPokokTeks`, `tagihanPpnTeks`, `tagihanPphTeks`, `nilaiTagihanTeks`, `terbilangTagihan`, `tanggal_invoice`. Nilai dan terbilang disiapkan skrip T-09 saat Finance menyetujui. Template dibuat dengan `_tools/template_invoice.py` di vault Innanda, bukan `npm run template`.
 
 **Cetak / PDF:** template yang memuat gambar (mis. logo) dicetak mengikuti format Word-nya; template tanpa gambar dicetak polos. Semua dokumen berukuran A4 portrait.
 

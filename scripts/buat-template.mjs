@@ -1,5 +1,6 @@
-// Membuat ulang template Word bawaan (PR, PO, INVOICE) ke folder templates/. Jalankan: node scripts/buat-template.mjs
+// Membuat ulang template Word bawaan PR dan PO ke folder templates/. Jalankan: node scripts/buat-template.mjs
 // Template ini sementara, sampai format resmi (kop, logo, penomoran) diterima. Penanda ${...} dijelaskan di README.
+// INVOICE tidak dibuat di sini lagi: templates/INVOICE.docx mengikuti contoh tagihan Innanda (surat permohonan + kwitansi), lihat README.
 import { writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -40,10 +41,6 @@ const DOKUMEN = {
     rincian([["Nomor PO", "${po_id}"], ["Tanggal PO", "${tanggal_po}"], ["Referensi PR", "${pr_id}"], ["Vendor", "${vendor}"], ["Tanggal kirim", "${tanggal_kirim}"], ["Term of payment", "${term_of_payment}"], ["Mata uang", "${mata_uang}"]]),
     item([["No", "${no}", 560], ["Kode material", "${material_code}", 1800], ["Uraian", "${uraian}", 2900], ["Jumlah", "${qty}", 900, "right"], ["Satuan", "${satuan}", 900], ["Harga satuan", "${harga_satuan}", 1100, "right"], ["Subtotal", "${subtotal}", 1200, "right"]]),
     rincian([["Subtotal", "${subtotal_po}"], ["PPN", "${nilai_ppn}"], ["Grand total", "${grand_total_po}"], ["DP (${dp_persen}%)", "${nilai_dp}"]]),
-  ]),
-  INVOICE: dokumen("Invoice", [
-    rincian([["Nomor invoice", "${no_invoice}"], ["Tanggal invoice", "${tanggal_invoice}"], ["Jatuh tempo", "${tanggal_jatuh_tempo}"], ["Provider", "${provider}"], ["Project ID", "${project_id}"], ["PIC penagihan", "${pic}"]]),
-    rincian([["Nilai jual", "${nilai_jual}"], ["DPP", "${dpp}"], ["PPN", "${ppn}"], ["PPh", "${pph}"]]),
   ]),
 };
 
