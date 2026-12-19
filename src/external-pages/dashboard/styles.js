@@ -59,12 +59,12 @@ export const CSS = `
 .dbx-catatan{flex:1 1 100%;margin:0;font-size:12.5px;color:var(--redup)}
 .dbx-kolom{height:36px;padding:0 12px;border:1px solid var(--garis);border-radius:10px;background:var(--kartu);color:var(--teks)}
 .dbx-grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:16px;align-items:stretch}
-.dbx-kartu{grid-column:span var(--lebar,12);display:flex;flex-direction:column;min-width:0;padding:18px 20px;border:1px solid var(--garis);border-radius:14px;background:var(--kartu);transition:opacity .15s}
+.dbx-kartu{grid-column:span var(--lebar,12);display:flex;flex-direction:column;min-width:0;padding:18px 20px;border:1px solid var(--garis);border-radius:14px;background:var(--kartu);container-type:inline-size;transition:opacity .15s}
 .dbx-kartu[data-muat=true]{opacity:.55}
 .dbx-judul{display:flex;flex-wrap:wrap;gap:8px 16px;justify-content:space-between;align-items:flex-start;margin-bottom:14px}
 .dbx-judul h3{font-size:15px;font-weight:600;line-height:1.4}
 .dbx-judul p{font-size:13px;color:var(--redup);max-width:75ch}
-.dbx-nilai{font-size:28px;font-weight:600;line-height:1.2;letter-spacing:-.015em;overflow-wrap:anywhere}
+.dbx-nilai{font-size:24px;font-size:clamp(16px,7.5cqw,24px);font-weight:600;line-height:1.25;letter-spacing:-.015em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .dbx-nilai[data-nol=true]{color:var(--redup)}
 .dbx-batang{display:grid;grid-template-columns:fit-content(50%) minmax(0,1fr);gap:2px 12px}
 .dbx .dbx-baris{display:grid;grid-column:1/-1;grid-template-columns:subgrid;align-items:center;width:100%;min-height:30px;padding:2px 6px;border-radius:8px;text-align:left}
