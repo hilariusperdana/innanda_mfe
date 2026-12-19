@@ -11,7 +11,7 @@ export const DATA = {
   INVOICE: {
     no_invoice: "001/IIN-KWT/XII/2026", noSuratPermohonan: "001/IIN/PP/XII/2026", nomorPO: "PO-001", namaProject: "Cluster Contoh RW 01", wilayahProject: "Bekasi",
     penerimaTagihan: "PT Provider Contoh", alamatPenerimaTagihan: "Jl. Contoh No. 1, Jakarta", keteranganPekerjaanInvoice: "[ Invoice 100% dari PO-001 ]", tanggalInvoice: "17-12-2026",
-    tagihanPokokTeks: "99.866.000", tagihanPpnTeks: "10.985.260", tagihanPphTeks: "2.646.449", nilaiTagihanTeks: "108.204.811",
+    tagihanPokokTeks: "99.866.000", tagihanPpnTeks: "10.985.260", tagihanPphTeks: "2.646.449", tarifPph: "2,65%", nilaiTagihanTeks: "108.204.811",
     terbilangTagihan: "SERATUS DELAPAN JUTA DUA RATUS EMPAT RIBU DELAPAN RATUS SEBELAS RUPIAH",
   },
 };
