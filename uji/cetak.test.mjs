@@ -107,7 +107,7 @@ test("cetak INVOICE: surat permohonan lalu kwitansi di halaman baru, nomor dan n
   const baru = [...doc.querySelectorAll("p")].filter((p) => p.style.breakBefore === "page");
   assert.equal(baru.length, 1);
   const teks = doc.body.textContent;
-  for (const t of ["Permohonan Pembayaran", "001/IIN/PP/XII/2026", "KWITANSI", "001/IIN-KWT/XII/2026", "108.204.811", "SERATUS DELAPAN JUTA", "PT Provider Contoh"]) assert.ok(teks.includes(t), t);
+  for (const t of ["Permohonan Pembayaran", "001/IIN-PP/XII/2026", "KWITANSI", "001/IIN-KWT/XII/2026", "108.204.811", "SERATUS DELAPAN JUTA", "PT Provider Contoh"]) assert.ok(teks.includes(t), t);
   assert.ok(teks.indexOf("Permohonan Pembayaran") < teks.indexOf("KWITANSI"));
   assert.doesNotMatch(xml, /\$\{/);
 });
