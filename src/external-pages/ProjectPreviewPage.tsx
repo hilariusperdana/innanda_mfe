@@ -170,11 +170,11 @@ function TabelSederhana({ kolom, baris, kosong }: { kolom: string[]; baris: any[
   if (!baris.length) return <div style={{ fontSize: 13, color: WARNA.redup }}>{kosong}</div>;
   return (
     <div style={{ overflow: "auto", maxHeight: 440, border: `1px solid ${WARNA.garis}`, borderRadius: 10 }}>
-      <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 560 }}>
+      <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 620, tableLayout: "fixed" }}>
         <thead>
           <tr>
             {kolom.map((h) => (
-              <th key={h} style={{ padding: "9px 10px", textAlign: "left", fontSize: 11.5, fontWeight: 600, color: WARNA.redup, background: WARNA.halus, borderBottom: `1px solid ${WARNA.garis}`, whiteSpace: "nowrap" }}>{h}</th>
+              <th key={h} style={{ padding: "9px 10px", textAlign: "left", fontSize: 11.5, fontWeight: 600, color: WARNA.redup, background: WARNA.halus, borderBottom: `1px solid ${WARNA.garis}`, whiteSpace: "normal", overflowWrap: "anywhere", wordBreak: "break-word", lineHeight: 1.35, verticalAlign: "bottom" }}>{h}</th>
             ))}
           </tr>
         </thead>
@@ -182,7 +182,7 @@ function TabelSederhana({ kolom, baris, kosong }: { kolom: string[]; baris: any[
           {baris.map((r, i) => (
             <tr key={i} style={{ borderBottom: `1px solid ${WARNA.garis}` }}>
               {kolom.map((k) => (
-                <td key={k} style={{ padding: "8px 10px", fontSize: 12.5, verticalAlign: "top", overflowWrap: "anywhere" }}>
+                <td key={k} style={{ padding: "8px 10px", fontSize: 12.5, verticalAlign: "top", whiteSpace: "normal", overflowWrap: "anywhere", wordBreak: "break-word", lineHeight: 1.45 }}>
                   {r[k] === null || r[k] === undefined || r[k] === "" ? "-" : String(r[k])}
                 </td>
               ))}
@@ -349,24 +349,32 @@ export default function ProjectPreviewPage(rawProps?: any) {
   });
   const tabelDokumen = (rows: DocRow[]) => (
     <div style={{ overflow: "auto", maxHeight: 420, border: `1px solid ${WARNA.garis}`, borderRadius: 10 }}>
-      <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 720 }}>
+      <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 860, tableLayout: "fixed" }}>
+        <colgroup>
+          <col style={{ width: "16%" }} />
+          <col style={{ width: "28%" }} />
+          <col style={{ width: "20%" }} />
+          <col style={{ width: "13%" }} />
+          <col style={{ width: "8%" }} />
+          <col style={{ width: "15%" }} />
+        </colgroup>
         <thead>
           <tr>
             {["Jenis Dokumen", "Nama File", "Proses", "Diunggah", "Ukuran", "Aksi"].map((h) => (
-              <th key={h} style={{ padding: "9px 10px", textAlign: "left", fontSize: 11.5, fontWeight: 600, color: WARNA.redup, background: WARNA.halus, borderBottom: `1px solid ${WARNA.garis}`, whiteSpace: "nowrap" }}>{h}</th>
+              <th key={h} style={{ padding: "9px 10px", textAlign: "left", fontSize: 11.5, fontWeight: 600, color: WARNA.redup, background: WARNA.halus, borderBottom: `1px solid ${WARNA.garis}`, whiteSpace: "normal", overflowWrap: "anywhere", wordBreak: "break-word", lineHeight: 1.35, verticalAlign: "bottom" }}>{h}</th>
             ))}
           </tr>
         </thead>
         <tbody>
           {rows.map((d: DocRow, i: number) => (
             <tr key={`${d.attachment_id}-${i}`} style={{ borderBottom: `1px solid ${WARNA.garis}` }}>
-              <td style={{ padding: "8px 10px", fontSize: 12.5, fontWeight: 500 }}>{labelField(d.field_name)}</td>
-              <td style={{ padding: "8px 10px", fontSize: 12.5, overflowWrap: "anywhere", maxWidth: 280 }}>{d.file_name || "-"}</td>
-              <td style={{ padding: "8px 10px", fontSize: 12, color: WARNA.redup }}>{d.source_code ? `${d.source_code} · ` : ""}{d.source_name || "-"}</td>
-              <td style={{ padding: "8px 10px", fontSize: 12, color: WARNA.redup, whiteSpace: "nowrap" }}>{waktuFile(d.uploaded_at)}</td>
-              <td style={{ padding: "8px 10px", fontSize: 12, color: WARNA.redup, whiteSpace: "nowrap" }}>{ukuranFile(d.file_size)}</td>
-              <td style={{ padding: "8px 10px", whiteSpace: "nowrap" }}>
-                <div style={{ display: "flex", gap: 6 }}>
+              <td style={{ padding: "8px 10px", fontSize: 12.5, fontWeight: 500, whiteSpace: "normal", overflowWrap: "anywhere", wordBreak: "break-word", lineHeight: 1.45, verticalAlign: "top" }}>{labelField(d.field_name)}</td>
+              <td style={{ padding: "8px 10px", fontSize: 12.5, whiteSpace: "normal", overflowWrap: "anywhere", wordBreak: "break-word", lineHeight: 1.45, verticalAlign: "top" }}>{d.file_name || "-"}</td>
+              <td style={{ padding: "8px 10px", fontSize: 12, color: WARNA.redup, whiteSpace: "normal", overflowWrap: "anywhere", wordBreak: "break-word", lineHeight: 1.45, verticalAlign: "top" }}>{d.source_code ? `${d.source_code} · ` : ""}{d.source_name || "-"}</td>
+              <td style={{ padding: "8px 10px", fontSize: 12, color: WARNA.redup, whiteSpace: "normal", overflowWrap: "anywhere", wordBreak: "break-word", lineHeight: 1.45, verticalAlign: "top" }}>{waktuFile(d.uploaded_at)}</td>
+              <td style={{ padding: "8px 10px", fontSize: 12, color: WARNA.redup, whiteSpace: "normal", overflowWrap: "anywhere", wordBreak: "break-word", lineHeight: 1.45, verticalAlign: "top" }}>{ukuranFile(d.file_size)}</td>
+              <td style={{ padding: "8px 10px", whiteSpace: "normal", verticalAlign: "top" }}>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
                   {urlBisaPreview(d.mime_type, d.file_name) && <button type="button" onClick={() => putarPreview(d)} style={tombol("biasa", "form")}>Preview</button>}
                   <button type="button" disabled={sibuk === String(d.attachment_id)} onClick={() => unduh(d)} style={tombol("utama", "form")}>{sibuk === String(d.attachment_id) ? "Menyiapkan…" : "Download"}</button>
                 </div>
