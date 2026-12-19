@@ -4,7 +4,7 @@ import { ambilApi, slugWorkspace } from "../shared/sesi";
 import { konfigurasiWorkspace } from "../shared/konfigurasi";
 import { jalurMaster } from "../shared/masterdata";
 import { HURUF, kotakPesan, pasangTema, tombol, WARNA } from "../shared/tema";
-import { useSesi } from "../shared/useSesi";
+import { useJagaSesi, useSesi } from "../shared/useSesi";
 import { useTinggi } from "../shared/useTinggi";
 
 pasangTema();
@@ -56,6 +56,7 @@ export default function PindahBukuPage(rawProps?: any) {
   const slugTabel = String(config.tabel || konfigurasiWorkspace(slug).masterPindahBuku || "");
   const urlRecords = useMemo(() => (slugTabel ? jalurMaster(slugTabel, propsForApi) : ""), [slugTabel, slug, params.token]);
   const { token, siap } = useSesi(propsForApi);
+  useJagaSesi(propsForApi);
   const akarRef = useTinggi();
 
   const [tanggal, setTanggal] = useState(hariIni);
@@ -72,13 +73,21 @@ export default function PindahBukuPage(rawProps?: any) {
     if (dari === ke) setKe(dari === "Bank" ? "Tunai" : "Bank");
   }, [dari]);
 
+  const bacaJson = async (res: Response) => {
+    const teks = await res.text();
+    let json: any = null;
+    try { json = JSON.parse(teks); } catch { /* bukan JSON */ }
+    return { teks, json };
+  };
+
   const muatData = useCallback(async () => {
     if (!siap || !urlRecords) return;
     setMemuat(true);
     try {
       const res = await ambilApi(`${urlRecords}?paginated=true&page=0&size=100&order=desc&orderBy=created_at`, {}, propsForApi);
-      if (!res.ok) throw new Error(res.status === 401 ? "Sesi sudah berakhir, muat ulang halaman." : res.status === 403 ? "Akun Anda tidak punya akses ke data pindah buku." : `Gagal memuat data (HTTP ${res.status}).`);
-      const json = await res.json();
+      const { teks, json } = await bacaJson(res);
+      if (!res.ok) throw new Error(res.status === 401 ? "Sesi sudah berakhir, muat ulang halaman." : res.status === 403 ? "Akun Anda tidak punya akses ke data pindah buku." : `Gagal memuat data (HTTP ${res.status}). ${String(json?.message || json?.error || teks.slice(0, 120))}`);
+      if (!json) throw new Error(`Respon server bukan JSON (HTTP ${res.status}): ${teks.slice(0, 120)}`);
       const rows = json?.data?.content || json?.data?.records || json?.data || [];
       setBaris(Array.isArray(rows) ? rows : []);
     } catch (e: any) {
@@ -102,17 +111,22 @@ export default function PindahBukuPage(rawProps?: any) {
     try {
       const isi = { tanggal, dari, ke, nominal: n, keterangan: keterangan.trim() || null };
       let res = await ambilApi(urlRecords, { method: "POST", body: JSON.stringify(isi) }, propsForApi);
+      let { teks, json } = await bacaJson(res);
       if (!res.ok && (res.status === 400 || res.status === 422)) {
         res = await ambilApi(urlRecords, { method: "POST", body: JSON.stringify({ data: isi }) }, propsForApi);
+        ({ teks, json } = await bacaJson(res));
       }
-      const json = await res.json().catch(() => null);
       if (!res.ok) {
-        const msg = String(json?.message || json?.error || "");
+        const msg = String(json?.message || json?.error || teks.slice(0, 160) || "");
         if (res.status === 401) throw new Error("Sesi sudah berakhir, muat ulang halaman.");
         if (res.status === 403) throw new Error("Akun Anda tidak diizinkan mencatat pindah buku (perlu role Owner/Admin SOP).");
         throw new Error(msg || `Gagal menyimpan (HTTP ${res.status}).`);
       }
-      setPesan({ jenis: "ok", teks: `Pindah buku ${dari} → ${ke} sebesar Rp ${angkaId(n)} tersimpan.` });
+      if (!json) throw new Error(`Server membalas HTTP ${res.status} tetapi bukan JSON: ${teks.slice(0, 140)}`);
+      if (json?.success === false) throw new Error(String(json?.message || json?.error || "Gagal menyimpan pindah buku."));
+      const idBaru = json?.data?.id ?? json?.data?.data?.id ?? json?.id;
+      if (idBaru === undefined || idBaru === null) throw new Error(`Server tidak mengonfirmasi record tersimpan: ${teks.slice(0, 160)}`);
+      setPesan({ jenis: "ok", teks: `Pindah buku ${dari} → ${ke} sebesar Rp ${angkaId(n)} tersimpan (record #${idBaru}).` });
       setNominal("");
       setKeterangan("");
       await muatData();
@@ -164,7 +178,14 @@ export default function PindahBukuPage(rawProps?: any) {
           </div>
         </form>
 
-        {pesan && <div role="status" style={{ ...kotakPesan(pesan.jenis), marginTop: 12 }}>{pesan.teks}</div>}
+        {pesan && (
+          <div role="status" style={{ ...kotakPesan(pesan.jenis), marginTop: 12, display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", justifyContent: "space-between" }}>
+            <span>{pesan.teks}</span>
+            {pesan.jenis === "galat" && (pesan.teks.includes("Sesi sudah berakhir") || pesan.teks.includes("sesi")) && (
+              <button type="button" onClick={() => window.location.reload()} style={tombol("utama", "form")}>Muat ulang halaman</button>
+            )}
+          </div>
+        )}
 
         <div style={{ marginTop: 18 }}>
           <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 6 }}>Riwayat pindah buku <span style={{ fontWeight: 400, color: WARNA.redup }}>({baris.length} terakhir)</span></div>
