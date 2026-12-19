@@ -99,8 +99,9 @@ export default function PindahBukuPage(rawProps?: any) {
 
   useEffect(() => { muatData(); }, [muatData]);
 
-  const simpan = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const simpan = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    e?.stopPropagation();
     setPesan(null);
     const n = parseNumber(nominal);
     if (!urlRecords) { setPesan({ jenis: "galat", teks: "Master Data Pindah Buku belum diatur untuk workspace ini." }); return; }
@@ -143,6 +144,10 @@ export default function PindahBukuPage(rawProps?: any) {
     height: 36, padding: "0 12px", fontSize: 13, fontFamily: "inherit", color: WARNA.teks,
     border: `1px solid ${WARNA.garis}`, borderRadius: 10, background: WARNA.kartu, boxSizing: "border-box", width: "100%",
   };
+  // Halaman External Page dibungkus <form> oleh host; Enter di input jangan sampai men-submit form host (memicu reload).
+  const kunciEnter = (e: React.KeyboardEvent) => {
+    if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); simpan(); }
+  };
 
   return (
     <div ref={akarRef} className="inn-mfe" style={{ fontFamily: HURUF, color: WARNA.teks, width: "100%", maxWidth: "100%", boxSizing: "border-box", marginTop: 24 }}>
@@ -155,28 +160,28 @@ export default function PindahBukuPage(rawProps?: any) {
           Catat perpindahan dana antara rekening <b>Bank</b> dan <b>Tunai</b>. Saldo di tab Saldo &amp; Budget ikut menyesuaikan.
         </p>
 
-        <form onSubmit={simpan} style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 12, alignItems: "end" }}>
-          <label style={label}>Tanggal<input style={input} type="date" value={tanggal} onChange={(e) => setTanggal(e.target.value)} required /></label>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 12, alignItems: "end" }}>
+          <label style={label}>Tanggal<input style={input} type="date" value={tanggal} onKeyDown={kunciEnter} onChange={(e) => setTanggal(e.target.value)} /></label>
           <label style={label}>Dari
-            <select style={input} value={dari} onChange={(e) => setDari(e.target.value as (typeof AKUN)[number])}>
+            <select style={input} value={dari} onKeyDown={kunciEnter} onChange={(e) => setDari(e.target.value as (typeof AKUN)[number])}>
               {AKUN.map((a) => <option key={a} value={a}>{a}</option>)}
             </select>
           </label>
           <label style={label}>Ke
-            <select style={input} value={ke} onChange={(e) => setKe(e.target.value as (typeof AKUN)[number])}>
+            <select style={input} value={ke} onKeyDown={kunciEnter} onChange={(e) => setKe(e.target.value as (typeof AKUN)[number])}>
               {AKUN.filter((a) => a !== dari).map((a) => <option key={a} value={a}>{a}</option>)}
             </select>
           </label>
           <label style={label}>Nominal (Rp)
-            <input style={{ ...input, textAlign: "right" }} type="text" inputMode="numeric" placeholder="0" value={nominal} onChange={(e) => setNominal(e.target.value)} required />
+            <input style={{ ...input, textAlign: "right" }} type="text" inputMode="numeric" placeholder="0" value={nominal} onKeyDown={kunciEnter} onChange={(e) => setNominal(e.target.value)} />
           </label>
           <label style={{ ...label, gridColumn: "1 / -1" }}>Keterangan (opsional)
-            <input style={input} type="text" maxLength={255} value={keterangan} onChange={(e) => setKeterangan(e.target.value)} />
+            <input style={input} type="text" maxLength={255} value={keterangan} onKeyDown={kunciEnter} onChange={(e) => setKeterangan(e.target.value)} />
           </label>
           <div style={{ gridColumn: "1 / -1", display: "flex", justifyContent: "flex-end" }}>
-            <button type="submit" disabled={sibuk} style={tombol("utama", "halaman")}>{sibuk ? "Menyimpan…" : "Simpan Pindah Buku"}</button>
+            <button type="button" onClick={simpan} disabled={sibuk} style={tombol("utama", "halaman")}>{sibuk ? "Menyimpan…" : "Simpan Pindah Buku"}</button>
           </div>
-        </form>
+        </div>
 
         {pesan && (
           <div role="status" style={{ ...kotakPesan(pesan.jenis), marginTop: 12, display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", justifyContent: "space-between" }}>
