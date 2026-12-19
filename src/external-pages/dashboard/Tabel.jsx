@@ -4,8 +4,9 @@ import { kolomAngka, kunciUrut, unduhCsv } from './data';
 const PILIHAN = [10, 20, 50, 100];
 
 const kolomProjectId = (nama) => ['project id', 'id project'].includes(String(nama || '').trim().toLowerCase());
+const kolomSurveyId = (nama) => ['survey id', 'id survey'].includes(String(nama || '').trim().toLowerCase());
 
-export default function Tabel({ judul, kolom, baris, awal = 10, onProjectClick }) {
+export default function Tabel({ judul, kolom, baris, awal = 10, onProjectClick, onSurveyClick }) {
   const [cari, setCari] = useState('');
   const [jumlah, setJumlah] = useState(awal);
   const [halaman, setHalaman] = useState(1);
@@ -57,13 +58,16 @@ export default function Tabel({ judul, kolom, baris, awal = 10, onProjectClick }
               <tr key={mulai + i}>
                 {kolom.map((k) => {
                   const v = r[k] === null || r[k] === undefined || r[k] === '' ? '-' : String(r[k]);
-                  const tautan = kolomProjectId(k) && v !== '-' && typeof onProjectClick === 'function';
+                  const tautanProject = kolomProjectId(k) && v !== '-' && typeof onProjectClick === 'function';
+                  const tautanSurvey = kolomSurveyId(k) && v !== '-' && typeof onSurveyClick === 'function';
                   return (
                     <td key={k} className={angka.has(k) ? 'kanan' : undefined}>
                       <div title={v.length > 40 ? v : undefined}>
-                        {tautan
-                          ? <button type="button" className="dbx-tautan" onClick={() => onProjectClick(v)} title={`Preview project ${v}`}>{v}</button>
-                          : v}
+                        {tautanProject ? (
+                          <button type="button" className="dbx-tautan" onClick={() => onProjectClick(v)} title={`Preview project ${v}`}>{v}</button>
+                        ) : tautanSurvey ? (
+                          <button type="button" className="dbx-tautan" onClick={() => onSurveyClick(v)} title={`Preview survey ${v}`}>{v}</button>
+                        ) : v}
                       </div>
                     </td>
                   );

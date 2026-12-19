@@ -1,5 +1,35 @@
 [
  {
+  "versi": "bc2f7934c8a2b5ebc57a",
+  "berkas": [
+   "141.2e952ee18d84688e3e83.js",
+   "165.b86cbfdd987b8b9d2d18.js",
+   "186.3d59996f9d533cf9bf64.js",
+   "227.2afc3f0a5de1b29544f2.js",
+   "227.2afc3f0a5de1b29544f2.js.LICENSE.txt",
+   "286.e30c2dc0e0ccfd41fc18.js",
+   "414.4e777bed978fee687726.js",
+   "454.9a87ae683f80e8a4f48b.js",
+   "468.0292d93c7c919b43bd15.js",
+   "493.b63ce5f5f59d6a70717f.js",
+   "52.145ba3bd5a1cd6e99cac.js",
+   "529.f7cabb0896e7fe8605d1.js",
+   "540.01cce75192604bd31305.js",
+   "540.01cce75192604bd31305.js.LICENSE.txt",
+   "652.a9b0ba152b6e9326e03c.js",
+   "742.7a23c08b9c449dc883ab.js",
+   "759.beeff6aa4e8e48116371.js",
+   "785.3e10a771473c3dc7e01c.js",
+   "839.b5ee108d3969420fd1d8.js",
+   "959.e0ed0d5d3808fc89f2a7.js",
+   "959.e0ed0d5d3808fc89f2a7.js.LICENSE.txt",
+   "961.83cc72fe0261464d6dd5.js",
+   "961.83cc72fe0261464d6dd5.js.LICENSE.txt",
+   "964.5bc922b678484eb90cf2.js",
+   "main.4a95b20db7e74d0ba4c2.js"
+  ]
+ },
+ {
   "versi": "1cc5bd9d6b2e89efeb31",
   "berkas": [
    "141.befff7a11cd5ea11710f.js",
@@ -56,35 +86,6 @@
    "961.83cc72fe0261464d6dd5.js.LICENSE.txt",
    "964.5bc922b678484eb90cf2.js",
    "main.ded8c5b481e4416001f8.js"
-  ]
- },
- {
-  "versi": "4192b972a64462a75c60",
-  "berkas": [
-   "141.2d32432508faf92165ff.js",
-   "165.b86cbfdd987b8b9d2d18.js",
-   "227.2afc3f0a5de1b29544f2.js",
-   "227.2afc3f0a5de1b29544f2.js.LICENSE.txt",
-   "286.e30c2dc0e0ccfd41fc18.js",
-   "414.4e777bed978fee687726.js",
-   "427.9ba28b012c7a37a9e22b.js",
-   "454.9a87ae683f80e8a4f48b.js",
-   "468.0292d93c7c919b43bd15.js",
-   "493.6e4c2c5094f1c0025feb.js",
-   "540.01cce75192604bd31305.js",
-   "540.01cce75192604bd31305.js.LICENSE.txt",
-   "652.a9b0ba152b6e9326e03c.js",
-   "690.cdfa8855f9e4b49cb375.js",
-   "759.beeff6aa4e8e48116371.js",
-   "785.3e10a771473c3dc7e01c.js",
-   "839.b5ee108d3969420fd1d8.js",
-   "909.b2746b37945b3c0ed4ac.js",
-   "959.e0ed0d5d3808fc89f2a7.js",
-   "959.e0ed0d5d3808fc89f2a7.js.LICENSE.txt",
-   "961.83cc72fe0261464d6dd5.js",
-   "961.83cc72fe0261464d6dd5.js.LICENSE.txt",
-   "964.653bd3215916e72a73b1.js",
-   "main.4cfc211d12a5249ec96a.js"
   ]
  }
 ]
