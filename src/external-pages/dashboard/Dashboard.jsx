@@ -6,6 +6,7 @@ import Tabel from './Tabel';
 import Periode, { hitungPeriode, JENIS_SAH } from './Periode';
 import ProjectPreviewPage from '../ProjectPreviewPage';
 import SurveyPreviewPage from '../SurveyPreviewPage';
+import DetailPrPoPage from '../DetailPrPoPage';
 import { pasangTema } from '../../shared/tema';
 import { useTinggi } from '../../shared/useTinggi';
 import { muatUlangSesi, useJagaSesi } from '../../shared/useSesi';
@@ -26,6 +27,16 @@ const SURVEY_PREVIEW_ITEM = {
     dashboard_id: '97', q_survey: '884', q_docs: '885', judul: 'Preview Survey',
   },
 };
+const PR_PREVIEW_ITEM = {
+  additional_mfe_config: {
+    dashboard_id: '97', q_summary: '908', q_material: '909', q_docs: '910', q_proses: '911', jenis: 'PR', judul: 'Preview PR',
+  },
+};
+const PO_PREVIEW_ITEM = {
+  additional_mfe_config: {
+    dashboard_id: '97', q_summary: '912', q_material: '913', q_docs: '914', q_proses: '915', jenis: 'PO', judul: 'Preview PO',
+  },
+};
 
 const ambilConfig = (item) => {
   const c = item?.additional_mfe_config || item?.edit_tabs?.mfeConfig?.additional_mfe_config || {};
@@ -36,7 +47,7 @@ function Kosong({ judul, pesan }) {
   return <div className="dbx-kosong"><b>{judul}</b>{pesan}</div>;
 }
 
-function Isi({ q, hasil, baris, klik, tip, judul, adaPeriode, klikProject, klikSurvey }) {
+function Isi({ q, hasil, baris, klik, tip, judul, adaPeriode, klikProject, klikSurvey, klikPr, klikPo }) {
   const cfg = q.chart_config || {};
   if (hasil.galat) return <Kosong judul="Data belum bisa ditampilkan" pesan={hasil.galat} />;
   const kolom = urutanKolom(q.query, hasil.baris);
@@ -58,7 +69,7 @@ function Isi({ q, hasil, baris, klik, tip, judul, adaPeriode, klikProject, klikS
   if (['pie', 'funnel'].includes(q.visualization_type)) {
     return <Bagian baris={hasil.baris} kolomLabel={cfg.label_column || kolom[0]} kolomNilai={cfg.value_column || kolom[1]} tip={tip} jenis={q.visualization_type} />;
   }
-  return <Tabel judul={judul} kolom={kolom} baris={hasil.baris} awal={baris} onProjectClick={klikProject} onSurveyClick={klikSurvey} />;
+  return <Tabel judul={judul} kolom={kolom} baris={hasil.baris} awal={baris} onProjectClick={klikProject} onSurveyClick={klikSurvey} onPrClick={klikPr} onPoClick={klikPo} />;
 }
 
 function Saringan({ p, nilai, ubah, klien, dashId }) {
@@ -83,7 +94,7 @@ function Saringan({ p, nilai, ubah, klien, dashId }) {
   );
 }
 
-function Rincian({ buka, tutup, klikProject, klikSurvey }) {
+function Rincian({ buka, tutup, klikProject, klikSurvey, klikPr, klikPo }) {
   const ref = useRef(null);
   useEffect(() => { const d = ref.current; if (buka && !d.open) d.showModal(); if (!buka && d.open) d.close(); }, [buka]);
   return (
@@ -93,7 +104,7 @@ function Rincian({ buka, tutup, klikProject, klikSurvey }) {
           <div className="dbx-judul"><div><h3>{buka.judul}</h3><p>{buka.nilai}</p></div><button type="button" className="dbx-tombol" onClick={tutup}>Tutup</button></div>
           {buka.galat ? <Kosong judul="Rincian belum bisa ditampilkan" pesan={buka.galat} />
             : !buka.hasil ? <div className="dbx-rangka" aria-label="Memuat rincian" />
-              : buka.hasil.length ? <Tabel judul={buka.judul} kolom={buka.kolom} baris={buka.hasil} onProjectClick={klikProject} onSurveyClick={klikSurvey} />
+              : buka.hasil.length ? <Tabel judul={buka.judul} kolom={buka.kolom} baris={buka.hasil} onProjectClick={klikProject} onSurveyClick={klikSurvey} onPrClick={klikPr} onPoClick={klikPo} />
                 : <Kosong judul="Tidak ada rincian" pesan="Tidak ada data untuk pilihan ini." />}
         </>
       )}
@@ -122,6 +133,8 @@ export default function Dashboard({ item, props, alurkerjaParams }) {
   const [buka, setBuka] = useState(null);
   const [previewProject, setPreviewProject] = useState(null);
   const [previewSurvey, setPreviewSurvey] = useState(null);
+  const [previewPr, setPreviewPr] = useState(null);
+  const [previewPo, setPreviewPo] = useState(null);
   const pDari = config.param_dari || 'tgl_dari', pSampai = config.param_sampai || 'tgl_sampai';
   const pakaiPeriode = config.filter_periode !== 'tidak';
   const kunciPeriode = `dbx-periode:${dashId}`;
@@ -144,11 +157,11 @@ export default function Dashboard({ item, props, alurkerjaParams }) {
   }, []);
 
   useEffect(() => {
-    if (!previewProject && !previewSurvey) return undefined;
-    const h = (e) => { if (e.key === 'Escape') { setPreviewProject(null); setPreviewSurvey(null); } };
+    if (!previewProject && !previewSurvey && !previewPr && !previewPo) return undefined;
+    const h = (e) => { if (e.key === 'Escape') { setPreviewProject(null); setPreviewSurvey(null); setPreviewPr(null); setPreviewPo(null); } };
     window.addEventListener('keydown', h);
     return () => window.removeEventListener('keydown', h);
-  }, [previewProject, previewSurvey]);
+  }, [previewProject, previewSurvey, previewPr, previewPo]);
 
   useEffect(() => {
     if (!dashId) { setGalat({ jenis: 'konfigurasi', pesan: 'dashboard_id belum diisi di konfigurasi komponen.' }); return undefined; }
@@ -246,13 +259,13 @@ export default function Dashboard({ item, props, alurkerjaParams }) {
           return (
             <section key={k.i} className="dbx-kartu" data-jenis={q.visualization_type} data-muat={!!(muat[q.id] && h)} style={{ '--lebar': k.w }} aria-label={judul}>
               <div className="dbx-judul"><div><h3>{judul}</h3>{q.description && <p>{q.description}</p>}</div></div>
-              {h ? <Isi q={q} hasil={h} baris={ukuran} judul={judul} adaPeriode={!!rentangAktif} tip={tampilTip} klik={k.drill_down?.question_id ? bukaRincian(k, q) : null} klikProject={setPreviewProject} klikSurvey={setPreviewSurvey} /> : <div className="dbx-rangka" aria-label="Memuat data" />}
+              {h ? <Isi q={q} hasil={h} baris={ukuran} judul={judul} adaPeriode={!!rentangAktif} tip={tampilTip} klik={k.drill_down?.question_id ? bukaRincian(k, q) : null} klikProject={setPreviewProject} klikSurvey={setPreviewSurvey} klikPr={setPreviewPr} klikPo={setPreviewPo} /> : <div className="dbx-rangka" aria-label="Memuat data" />}
             </section>
           );
         })}
       </div>
       {tip && <div className="dbx-tip" role="status" style={{ left: tip.kiri, top: tip.atas }}><b>{tip.nilai}</b><span>{tip.nama}{tip.catatan ? ` · ${tip.catatan}` : ''}</span></div>}
-      <Rincian buka={buka} tutup={() => setBuka(null)} klikProject={setPreviewProject} klikSurvey={setPreviewSurvey} />
+      <Rincian buka={buka} tutup={() => setBuka(null)} klikProject={setPreviewProject} klikSurvey={setPreviewSurvey} klikPr={setPreviewPr} klikPo={setPreviewPo} />
       {previewProject && (
         <div
           role="dialog" aria-modal="true" aria-label={`Preview Project ${previewProject}`}
@@ -295,6 +308,52 @@ export default function Dashboard({ item, props, alurkerjaParams }) {
             </div>
             <div style={{ overflow: 'auto', padding: 16, background: 'var(--halus)' }}>
               <SurveyPreviewPage alurkerjaParams={params} item={SURVEY_PREVIEW_ITEM} surveyId={previewSurvey} inline />
+            </div>
+          </div>
+        </div>
+      )}
+      {previewPr && (
+        <div
+          role="dialog" aria-modal="true" aria-label={`Preview PR ${previewPr}`}
+          onClick={() => setPreviewPr(null)}
+          style={{ position: 'fixed', inset: 0, zIndex: 9998, background: 'rgba(0,0,0,.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{ width: 'min(1120px, 100%)', maxHeight: '92vh', display: 'flex', flexDirection: 'column', background: 'var(--kartu)', border: '1px solid var(--garis)', borderRadius: 14, overflow: 'hidden', boxShadow: '0 18px 60px rgba(0,0,0,.3)' }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, padding: '12px 18px', borderBottom: '1px solid var(--garis)' }}>
+              <div>
+                <div style={{ fontSize: 15, fontWeight: 600 }}>Preview PR</div>
+                <div style={{ fontSize: 12, color: 'var(--redup)' }}>{previewPr}</div>
+              </div>
+              <button type="button" className="dbx-tombol" onClick={() => setPreviewPr(null)}>Tutup</button>
+            </div>
+            <div style={{ overflow: 'auto', padding: 16, background: 'var(--halus)' }}>
+              <DetailPrPoPage alurkerjaParams={params} item={PR_PREVIEW_ITEM} entityId={previewPr} inline />
+            </div>
+          </div>
+        </div>
+      )}
+      {previewPo && (
+        <div
+          role="dialog" aria-modal="true" aria-label={`Preview PO ${previewPo}`}
+          onClick={() => setPreviewPo(null)}
+          style={{ position: 'fixed', inset: 0, zIndex: 9998, background: 'rgba(0,0,0,.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{ width: 'min(1120px, 100%)', maxHeight: '92vh', display: 'flex', flexDirection: 'column', background: 'var(--kartu)', border: '1px solid var(--garis)', borderRadius: 14, overflow: 'hidden', boxShadow: '0 18px 60px rgba(0,0,0,.3)' }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, padding: '12px 18px', borderBottom: '1px solid var(--garis)' }}>
+              <div>
+                <div style={{ fontSize: 15, fontWeight: 600 }}>Preview PO</div>
+                <div style={{ fontSize: 12, color: 'var(--redup)' }}>{previewPo}</div>
+              </div>
+              <button type="button" className="dbx-tombol" onClick={() => setPreviewPo(null)}>Tutup</button>
+            </div>
+            <div style={{ overflow: 'auto', padding: 16, background: 'var(--halus)' }}>
+              <DetailPrPoPage alurkerjaParams={params} item={PO_PREVIEW_ITEM} entityId={previewPo} inline />
             </div>
           </div>
         </div>

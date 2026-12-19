@@ -6,7 +6,7 @@ import { muatUlangSesi, useJagaSesi, useSesi } from "../shared/useSesi";
 
 pasangTema();
 
-interface DocRow {
+export interface DocRow {
   entity_type?: string;
   entity_id?: string;
   entity_name?: string;
@@ -32,7 +32,7 @@ const ambilConfig = (item: any) => {
   return c.additional_mfe_config && typeof c.additional_mfe_config === "object" ? c.additional_mfe_config : c;
 };
 
-const labelField = (key?: string): string => {
+export const labelField = (key?: string): string => {
   const raw = String(key || "-");
   const khusus: Record<string, string> = {
     fileHasilSurvey: "Hasil Survey",
@@ -62,7 +62,7 @@ const labelField = (key?: string): string => {
   return s ? s.charAt(0).toUpperCase() + s.slice(1) : raw;
 };
 
-const URUTAN_DIVISI = ["Survey & Perencanaan", "Admin Project", "Project Manager", "Procurement", "Logistik", "Keuangan", "Lainnya"];
+export const URUTAN_DIVISI = ["Survey & Perencanaan", "Admin Project", "Project Manager", "Procurement", "Logistik", "Keuangan", "Lainnya"];
 
 const aturanDivisi: Array<{ nama: string; pola: RegExp }> = [
   {
@@ -91,7 +91,7 @@ const aturanDivisi: Array<{ nama: string; pola: RegExp }> = [
   },
 ];
 
-const divisiDokumen = (doc: DocRow): string => {
+export const divisiDokumen = (doc: DocRow): string => {
   const field = String(doc.field_name || "");
   for (const { nama, pola } of aturanDivisi) if (pola.test(field)) return nama;
   const kode = String(doc.source_code || "").toUpperCase();
@@ -104,7 +104,7 @@ const divisiDokumen = (doc: DocRow): string => {
   return "Lainnya";
 };
 
-const ukuranFile = (n: unknown): string => {
+export const ukuranFile = (n: unknown): string => {
   const v = Number(n);
   if (!Number.isFinite(v) || v <= 0) return "-";
   if (v < 1024) return `${v} B`;
@@ -112,29 +112,29 @@ const ukuranFile = (n: unknown): string => {
   return `${(v / 1024 / 1024).toFixed(1)} MB`;
 };
 
-const waktuFile = (s?: string): string => {
+export const waktuFile = (s?: string): string => {
   if (!s || s === "-") return "-";
   const d = new Date(s);
   if (Number.isNaN(d.getTime())) return String(s).slice(0, 16).replace("T", " ");
   return d.toLocaleString("id-ID", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 };
 
-const angkaQty = (v: unknown): string => {
+export const angkaQty = (v: unknown): string => {
   const n = Number(v);
   if (!Number.isFinite(n)) return "-";
   return n.toLocaleString("id-ID", { maximumFractionDigits: 2 });
 };
 
-const urlDownload = (attachmentId: string) =>
+export const urlDownload = (attachmentId: string) =>
   `${window.location.origin}/api/v1/probis/form-attachments/${encodeURIComponent(attachmentId)}/download`;
 
-const urlBisaPreview = (mime?: string, name?: string) => {
+export const urlBisaPreview = (mime?: string, name?: string) => {
   const m = String(mime || "").toLowerCase();
   const ext = String(name || "").toLowerCase().split(".").pop() || "";
   return m.startsWith("image/") || m.includes("pdf") || ext === "pdf" || ["png", "jpg", "jpeg", "gif", "webp"].includes(ext);
 };
 
-const unduhFile = (blob: Blob, nama: string) => {
+export const unduhFile = (blob: Blob, nama: string) => {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
@@ -145,7 +145,7 @@ const unduhFile = (blob: Blob, nama: string) => {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
 
-function Kartu({ judul, sub, children }: { judul: React.ReactNode; sub?: React.ReactNode; children: React.ReactNode }) {
+export function Kartu({ judul, sub, children }: { judul: React.ReactNode; sub?: React.ReactNode; children: React.ReactNode }) {
   return (
     <section style={{ border: `1px solid ${WARNA.garis}`, borderRadius: 14, background: WARNA.kartu, padding: 18 }}>
       <div style={{ marginBottom: 14 }}>
@@ -157,7 +157,7 @@ function Kartu({ judul, sub, children }: { judul: React.ReactNode; sub?: React.R
   );
 }
 
-function Info({ label, value }: { label: string; value: React.ReactNode }) {
+export function Info({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div style={{ border: `1px solid ${WARNA.garis}`, borderRadius: 10, padding: "9px 12px", minWidth: 0 }}>
       <div style={{ fontSize: 11.5, color: WARNA.redup }}>{label}</div>
@@ -166,7 +166,7 @@ function Info({ label, value }: { label: string; value: React.ReactNode }) {
   );
 }
 
-function TabelSederhana({ kolom, baris, kosong }: { kolom: string[]; baris: any[]; kosong: string }) {
+export function TabelSederhana({ kolom, baris, kosong }: { kolom: string[]; baris: any[]; kosong: string }) {
   if (!baris.length) return <div style={{ fontSize: 13, color: WARNA.redup }}>{kosong}</div>;
   return (
     <div style={{ overflow: "auto", maxHeight: 440, border: `1px solid ${WARNA.garis}`, borderRadius: 10 }}>

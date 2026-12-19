@@ -5,8 +5,10 @@ const PILIHAN = [10, 20, 50, 100];
 
 const kolomProjectId = (nama) => ['project id', 'id project'].includes(String(nama || '').trim().toLowerCase());
 const kolomSurveyId = (nama) => ['survey id', 'id survey'].includes(String(nama || '').trim().toLowerCase());
+const kolomPrId = (nama) => ['nomor pr', 'no pr', 'pr id', 'id pr', 'nomor permintaan pembelian'].includes(String(nama || '').trim().toLowerCase());
+const kolomPoId = (nama) => ['nomor po', 'no po', 'po id', 'id po'].includes(String(nama || '').trim().toLowerCase());
 
-export default function Tabel({ judul, kolom, baris, awal = 10, onProjectClick, onSurveyClick }) {
+export default function Tabel({ judul, kolom, baris, awal = 10, onProjectClick, onSurveyClick, onPrClick, onPoClick }) {
   const [cari, setCari] = useState('');
   const [jumlah, setJumlah] = useState(awal);
   const [halaman, setHalaman] = useState(1);
@@ -60,6 +62,8 @@ export default function Tabel({ judul, kolom, baris, awal = 10, onProjectClick, 
                   const v = r[k] === null || r[k] === undefined || r[k] === '' ? '-' : String(r[k]);
                   const tautanProject = kolomProjectId(k) && v !== '-' && typeof onProjectClick === 'function';
                   const tautanSurvey = kolomSurveyId(k) && v !== '-' && typeof onSurveyClick === 'function';
+                  const tautanPr = kolomPrId(k) && v !== '-' && typeof onPrClick === 'function';
+                  const tautanPo = kolomPoId(k) && v !== '-' && typeof onPoClick === 'function';
                   return (
                     <td key={k} className={angka.has(k) ? 'kanan' : undefined}>
                       <div title={v.length > 40 ? v : undefined}>
@@ -67,6 +71,10 @@ export default function Tabel({ judul, kolom, baris, awal = 10, onProjectClick, 
                           <button type="button" className="dbx-tautan" onClick={() => onProjectClick(v)} title={`Preview project ${v}`}>{v}</button>
                         ) : tautanSurvey ? (
                           <button type="button" className="dbx-tautan" onClick={() => onSurveyClick(v)} title={`Preview survey ${v}`}>{v}</button>
+                        ) : tautanPr ? (
+                          <button type="button" className="dbx-tautan" onClick={() => onPrClick(v)} title={`Preview PR ${v}`}>{v}</button>
+                        ) : tautanPo ? (
+                          <button type="button" className="dbx-tautan" onClick={() => onPoClick(v)} title={`Preview PO ${v}`}>{v}</button>
                         ) : v}
                       </div>
                     </td>
