@@ -7,8 +7,9 @@ const kolomProjectId = (nama) => ['project id', 'id project'].includes(String(na
 const kolomSurveyId = (nama) => ['survey id', 'id survey'].includes(String(nama || '').trim().toLowerCase());
 const kolomPrId = (nama) => ['nomor pr', 'no pr', 'pr id', 'id pr', 'nomor permintaan pembelian'].includes(String(nama || '').trim().toLowerCase());
 const kolomPoId = (nama) => ['nomor po', 'no po', 'po id', 'id po'].includes(String(nama || '').trim().toLowerCase());
+const kolomInvoiceId = (nama) => ['no invoice', 'nomor invoice', 'no. invoice', 'invoice no', 'invoice number'].includes(String(nama || '').trim().toLowerCase());
 
-export default function Tabel({ judul, kolom, baris, awal = 10, onProjectClick, onSurveyClick, onPrClick, onPoClick }) {
+export default function Tabel({ judul, kolom, baris, awal = 10, onProjectClick, onSurveyClick, onPrClick, onPoClick, onInvoiceClick }) {
   const [cari, setCari] = useState('');
   const [jumlah, setJumlah] = useState(awal);
   const [halaman, setHalaman] = useState(1);
@@ -64,6 +65,7 @@ export default function Tabel({ judul, kolom, baris, awal = 10, onProjectClick, 
                   const tautanSurvey = kolomSurveyId(k) && v !== '-' && typeof onSurveyClick === 'function';
                   const tautanPr = kolomPrId(k) && v !== '-' && typeof onPrClick === 'function';
                   const tautanPo = kolomPoId(k) && v !== '-' && typeof onPoClick === 'function';
+                  const tautanInvoice = kolomInvoiceId(k) && v !== '-' && typeof onInvoiceClick === 'function';
                   return (
                     <td key={k} className={angka.has(k) ? 'kanan' : undefined}>
                       <div title={v.length > 40 ? v : undefined}>
@@ -75,6 +77,8 @@ export default function Tabel({ judul, kolom, baris, awal = 10, onProjectClick, 
                           <button type="button" className="dbx-tautan" onClick={() => onPrClick(v)} title={`Preview PR ${v}`}>{v}</button>
                         ) : tautanPo ? (
                           <button type="button" className="dbx-tautan" onClick={() => onPoClick(v)} title={`Preview PO ${v}`}>{v}</button>
+                        ) : tautanInvoice ? (
+                          <button type="button" className="dbx-tautan" onClick={() => onInvoiceClick(v)} title={`Preview invoice ${v}`}>{v}</button>
                         ) : v}
                       </div>
                     </td>

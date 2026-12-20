@@ -36,9 +36,10 @@ export default function DetailPrPoPage(rawProps?: any) {
   const config = useMemo(() => ambilConfig(item), [item]);
   const klien = useMemo(() => buatKlienLaporan(propsForApi, config), [params.token, params.activeTenant, config]);
   const dashId = config.dashboard_id ? Number(config.dashboard_id) : undefined;
-  const jenis: "PR" | "PO" = String(config.jenis || "PR").toUpperCase() === "PO" ? "PO" : "PR";
-  const paramName = jenis === "PO" ? "po_id" : "pr_id";
-  const entityId = String(root?.entityId ?? root?.poId ?? root?.prId ?? "").trim();
+  const jenis: "PR" | "PO" | "INVOICE" = String(config.jenis || "PR").toUpperCase() === "PO" ? "PO" : String(config.jenis || "").toUpperCase() === "INVOICE" ? "INVOICE" : "PR";
+  const sebutan = jenis === "INVOICE" ? "Invoice" : jenis;
+  const paramName = String(config.param || (jenis === "PO" ? "po_id" : jenis === "INVOICE" ? "no_invoice" : "pr_id"));
+  const entityId = String(root?.entityId ?? root?.poId ?? root?.prId ?? root?.invoiceNo ?? "").trim();
   const qids = useMemo(() => {
     const q = config.questions || {};
     return {
@@ -64,7 +65,7 @@ export default function DetailPrPoPage(rawProps?: any) {
   const [preview, setPreview] = useState<PreviewState | null>(null);
   const objUrl = useRef<string | null>(null);
   const inline = Boolean(root?.inline);
-  const judul = config.judul || `Preview ${jenis}`;
+  const judul = config.judul || `Preview ${sebutan}`;
 
   useEffect(() => {
     const t = setInterval(() => setMode(klien.mode()), 1500);
@@ -212,7 +213,7 @@ export default function DetailPrPoPage(rawProps?: any) {
           <div style={{ border: `1px solid ${WARNA.garis}`, borderRadius: 16, background: WARNA.kartu, padding: "14px 18px", display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
             <div>
               <h2 style={{ margin: 0, fontSize: 18, fontWeight: 600 }}>{judul}</h2>
-              <p style={{ margin: "4px 0 0", fontSize: 12.5, color: WARNA.redup }}>Detail {jenis}: ringkasan, material, dokumen, dan riwayat proses.</p>
+              <p style={{ margin: "4px 0 0", fontSize: 12.5, color: WARNA.redup }}>Detail {sebutan}: ringkasan, material, dokumen, dan riwayat proses.</p>
             </div>
             <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
               <span style={lencana(mode === "TEST" ? "peringatan" : "ok")}>{mode === "TEST" ? "Data uji (Test)" : "Data Live"}</span>
@@ -230,14 +231,14 @@ export default function DetailPrPoPage(rawProps?: any) {
         {pesan && <div role="status" style={kotakPesan(pesan.jenis)}>{pesan.teks}</div>}
 
         {loading && !samar ? (
-          <div role="status" aria-live="polite" style={{ border: `1px solid ${WARNA.garis}`, borderRadius: 14, background: WARNA.kartu, padding: 24, fontSize: 13, color: WARNA.redup }}>Memuat detail {jenis}…</div>
+          <div role="status" aria-live="polite" style={{ border: `1px solid ${WARNA.garis}`, borderRadius: 14, background: WARNA.kartu, padding: 24, fontSize: 13, color: WARNA.redup }}>Memuat detail {sebutan}…</div>
         ) : !samar ? (
           <div style={{ border: `1px solid ${WARNA.garis}`, borderRadius: 14, background: WARNA.kartu, padding: 24, fontSize: 13, color: WARNA.redup }}>
-            {jenis} <strong>{entityId}</strong> tidak ditemukan di data proses.
+            {sebutan} <strong>{entityId}</strong> tidak ditemukan di data proses.
           </div>
         ) : (
           <>
-            <Kartu judul={samar["Nama Project"] || samar[`Nomor ${jenis}`] || `Preview ${jenis}`} sub={`${samar[`Nomor ${jenis}`] || entityId} · ${samar["Provider"] || "-"}`}>
+            <Kartu judul={samar["No Invoice"] || samar["Nama Project"] || samar[`Nomor ${jenis}`] || `Preview ${sebutan}`} sub={`${samar["No Invoice"] || samar[`Nomor ${jenis}`] || entityId} · ${samar["Mitra / Provider"] || samar["Provider"] || samar["Nomor PO"] || "-"}`}>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(155px, 1fr))", gap: 10 }}>
                 {Object.entries(samar).map(([k, v]) => (
                   <Info key={k} label={k} value={k === "Diperbarui" ? waktuFile(String(v || "")) : teksNilai(v)} />
@@ -245,13 +246,13 @@ export default function DetailPrPoPage(rawProps?: any) {
               </div>
             </Kartu>
 
-            <Kartu judul={jenis === "PO" ? "Material PO" : "Kebutuhan Material PR"} sub={`${data.material.length} baris material`}>
-              <TabelSederhana kolom={kolomMaterial} baris={data.material} kosong={`Belum ada data material untuk ${jenis} ini.`} />
+            <Kartu judul={jenis === "PO" ? "Material PO" : jenis === "INVOICE" ? "BOQ / Material Project" : "Kebutuhan Material PR"} sub={`${data.material.length} baris material`}>
+              <TabelSederhana kolom={kolomMaterial} baris={data.material} kosong={`Belum ada data material untuk ${sebutan} ini.`} />
             </Kartu>
 
             <Kartu judul="Dokumen terkait" sub={`${dokumen.length} dokumen · dikelompokkan per divisi`}>
               {!dokumen.length ? (
-                <div style={{ fontSize: 13, color: WARNA.redup }}>Belum ada dokumen yang diunggah untuk {jenis} ini.</div>
+                <div style={{ fontSize: 13, color: WARNA.redup }}>Belum ada dokumen yang diunggah untuk {sebutan} ini.</div>
               ) : (
                 <>
                   <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginBottom: 12 }}>
@@ -280,7 +281,7 @@ export default function DetailPrPoPage(rawProps?: any) {
             </Kartu>
 
             <Kartu judul="Riwayat Proses" sub={`${data.proses.length} langkah`}>
-              <TabelSederhana kolom={kolomProses} baris={data.proses} kosong={`Belum ada riwayat proses untuk ${jenis} ini.`} />
+              <TabelSederhana kolom={kolomProses} baris={data.proses} kosong={`Belum ada riwayat proses untuk ${sebutan} ini.`} />
             </Kartu>
           </>
         )}

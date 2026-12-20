@@ -40,6 +40,11 @@ const PO_PREVIEW_ITEM = {
     dashboard_id: '97', q_summary: '912', q_material: '913', q_docs: '914', q_proses: '915', jenis: 'PO', judul: 'Preview PO',
   },
 };
+const INVOICE_PREVIEW_ITEM = {
+  additional_mfe_config: {
+    dashboard_id: '97', q_summary: '921', q_material: '922', q_docs: '923', q_proses: '924', jenis: 'INVOICE', judul: 'Preview Invoice',
+  },
+};
 
 const ambilConfig = (item) => {
   const c = item?.additional_mfe_config || item?.edit_tabs?.mfeConfig?.additional_mfe_config || {};
@@ -55,7 +60,7 @@ function Kosong({ judul, pesan, onRetry }) {
   );
 }
 
-function Isi({ q, hasil, baris, klik, tip, judul, adaPeriode, klikProject, klikSurvey, klikPr, klikPo, onRetry }) {
+function Isi({ q, hasil, baris, klik, tip, judul, adaPeriode, klikProject, klikSurvey, klikPr, klikPo, klikInvoice, onRetry }) {
   const cfg = q.chart_config || {};
   if (hasil.galat) return <Kosong judul="Data belum bisa ditampilkan" pesan={hasil.galat} onRetry={onRetry} />;
   const kolom = urutanKolom(q.query, hasil.baris);
@@ -77,7 +82,7 @@ function Isi({ q, hasil, baris, klik, tip, judul, adaPeriode, klikProject, klikS
   if (['pie', 'funnel'].includes(q.visualization_type)) {
     return <Bagian baris={hasil.baris} kolomLabel={cfg.label_column || kolom[0]} kolomNilai={cfg.value_column || kolom[1]} tip={tip} jenis={q.visualization_type} />;
   }
-  return <Tabel judul={judul} kolom={kolom} baris={hasil.baris} awal={baris} onProjectClick={klikProject} onSurveyClick={klikSurvey} onPrClick={klikPr} onPoClick={klikPo} />;
+  return <Tabel judul={judul} kolom={kolom} baris={hasil.baris} awal={baris} onProjectClick={klikProject} onSurveyClick={klikSurvey} onPrClick={klikPr} onPoClick={klikPo} onInvoiceClick={klikInvoice} />;
 }
 
 function Saringan({ p, nilai, ubah, klien, dashId }) {
@@ -102,7 +107,7 @@ function Saringan({ p, nilai, ubah, klien, dashId }) {
   );
 }
 
-function Rincian({ buka, tutup, klikProject, klikSurvey, klikPr, klikPo }) {
+function Rincian({ buka, tutup, klikProject, klikSurvey, klikPr, klikPo, klikInvoice }) {
   const ref = useRef(null);
   useEffect(() => { const d = ref.current; if (buka && !d.open) d.showModal(); if (!buka && d.open) d.close(); }, [buka]);
   return (
@@ -112,7 +117,7 @@ function Rincian({ buka, tutup, klikProject, klikSurvey, klikPr, klikPo }) {
           <div className="dbx-judul"><div><h3>{buka.judul}</h3><p>{buka.nilai}</p></div><button type="button" className="dbx-tombol" onClick={tutup}>Tutup</button></div>
           {buka.galat ? <Kosong judul="Rincian belum bisa ditampilkan" pesan={buka.galat} />
             : !buka.hasil ? <div className="dbx-rangka" aria-label="Memuat rincian" />
-              : buka.hasil.length ? <Tabel judul={buka.judul} kolom={buka.kolom} baris={buka.hasil} onProjectClick={klikProject} onSurveyClick={klikSurvey} onPrClick={klikPr} onPoClick={klikPo} />
+              : buka.hasil.length ? <Tabel judul={buka.judul} kolom={buka.kolom} baris={buka.hasil} onProjectClick={klikProject} onSurveyClick={klikSurvey} onPrClick={klikPr} onPoClick={klikPo} onInvoiceClick={klikInvoice} />
                 : <Kosong judul="Tidak ada rincian" pesan="Tidak ada data untuk pilihan ini." />}
         </>
       )}
@@ -144,6 +149,7 @@ export default function Dashboard({ item, props, alurkerjaParams }) {
   const [previewSurvey, setPreviewSurvey] = useState(null);
   const [previewPr, setPreviewPr] = useState(null);
   const [previewPo, setPreviewPo] = useState(null);
+  const [previewInvoice, setPreviewInvoice] = useState(null);
   const pDari = config.param_dari || 'tgl_dari', pSampai = config.param_sampai || 'tgl_sampai';
   const pakaiPeriode = config.filter_periode !== 'tidak';
   const kunciPeriode = `dbx-periode:${dashId}`;
@@ -167,11 +173,11 @@ export default function Dashboard({ item, props, alurkerjaParams }) {
   }, [segarkan]);
 
   useEffect(() => {
-    if (!previewProject && !previewSurvey && !previewPr && !previewPo) return undefined;
-    const h = (e) => { if (e.key === 'Escape') { setPreviewProject(null); setPreviewSurvey(null); setPreviewPr(null); setPreviewPo(null); } };
+    if (!previewProject && !previewSurvey && !previewPr && !previewPo && !previewInvoice) return undefined;
+    const h = (e) => { if (e.key === 'Escape') { setPreviewProject(null); setPreviewSurvey(null); setPreviewPr(null); setPreviewPo(null); setPreviewInvoice(null); } };
     window.addEventListener('keydown', h);
     return () => window.removeEventListener('keydown', h);
-  }, [previewProject, previewSurvey, previewPr, previewPo]);
+  }, [previewProject, previewSurvey, previewPr, previewPo, previewInvoice]);
 
   useEffect(() => {
     if (!dashId) { setGalat({ jenis: 'konfigurasi', pesan: 'dashboard_id belum diisi di konfigurasi komponen.' }); return undefined; }
@@ -269,13 +275,13 @@ export default function Dashboard({ item, props, alurkerjaParams }) {
           return (
             <section key={k.i} className="dbx-kartu" data-jenis={q.visualization_type} data-muat={!!(muat[q.id] && h)} style={{ '--lebar': k.w }} aria-label={judul}>
               <div className="dbx-judul"><div><h3>{judul}</h3>{q.description && <p>{q.description}</p>}</div></div>
-              {h ? <Isi q={q} hasil={h} baris={ukuran} judul={judul} adaPeriode={!!rentangAktif} tip={tampilTip} klik={k.drill_down?.question_id ? bukaRincian(k, q) : null} klikProject={setPreviewProject} klikSurvey={setPreviewSurvey} klikPr={setPreviewPr} klikPo={setPreviewPo} onRetry={segarkan} /> : <div className="dbx-rangka" aria-label="Memuat data" />}
+              {h ? <Isi q={q} hasil={h} baris={ukuran} judul={judul} adaPeriode={!!rentangAktif} tip={tampilTip} klik={k.drill_down?.question_id ? bukaRincian(k, q) : null} klikProject={setPreviewProject} klikSurvey={setPreviewSurvey} klikPr={setPreviewPr} klikPo={setPreviewPo} klikInvoice={setPreviewInvoice} onRetry={segarkan} /> : <div className="dbx-rangka" aria-label="Memuat data" />}
             </section>
           );
         })}
       </div>
       {tip && <div className="dbx-tip" role="status" style={{ left: tip.kiri, top: tip.atas }}><b>{tip.nilai}</b><span>{tip.nama}{tip.catatan ? ` · ${tip.catatan}` : ''}</span></div>}
-      <Rincian buka={buka} tutup={() => setBuka(null)} klikProject={setPreviewProject} klikSurvey={setPreviewSurvey} klikPr={setPreviewPr} klikPo={setPreviewPo} />
+      <Rincian buka={buka} tutup={() => setBuka(null)} klikProject={setPreviewProject} klikSurvey={setPreviewSurvey} klikPr={setPreviewPr} klikPo={setPreviewPo} klikInvoice={setPreviewInvoice} />
       {previewProject && (
         <div
           role="dialog" aria-modal="true" aria-label={`Preview Project ${previewProject}`}
@@ -378,6 +384,33 @@ export default function Dashboard({ item, props, alurkerjaParams }) {
               <React.Suspense fallback={<div className="dbx-kosong" role="status">Memuat preview PO…</div>}>
                 <BatasGalat judul="Preview PO gagal ditampilkan">
                   <DetailPrPoPage alurkerjaParams={params} item={PO_PREVIEW_ITEM} entityId={previewPo} inline />
+                </BatasGalat>
+              </React.Suspense>
+            </div>
+          </div>
+        </div>
+      )}
+      {previewInvoice && (
+        <div
+          role="dialog" aria-modal="true" aria-label={`Preview Invoice ${previewInvoice}`}
+          onClick={() => setPreviewInvoice(null)}
+          style={{ position: 'fixed', inset: 0, zIndex: 9998, background: 'rgba(0,0,0,.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{ width: 'min(1120px, 100%)', maxHeight: '92vh', display: 'flex', flexDirection: 'column', background: 'var(--kartu)', border: '1px solid var(--garis)', borderRadius: 14, overflow: 'hidden', boxShadow: '0 18px 60px rgba(0,0,0,.3)' }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, padding: '12px 18px', borderBottom: '1px solid var(--garis)' }}>
+              <div>
+                <div style={{ fontSize: 15, fontWeight: 600 }}>Preview Invoice</div>
+                <div style={{ fontSize: 12, color: 'var(--redup)' }}>{previewInvoice}</div>
+              </div>
+              <button type="button" className="dbx-tombol" onClick={() => setPreviewInvoice(null)}>Tutup</button>
+            </div>
+            <div style={{ overflow: 'auto', padding: 16, background: 'var(--halus)' }}>
+              <React.Suspense fallback={<div className="dbx-kosong" role="status">Memuat preview invoice…</div>}>
+                <BatasGalat judul="Preview invoice gagal ditampilkan">
+                  <DetailPrPoPage alurkerjaParams={params} item={INVOICE_PREVIEW_ITEM} entityId={previewInvoice} inline />
                 </BatasGalat>
               </React.Suspense>
             </div>
