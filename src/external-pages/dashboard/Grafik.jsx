@@ -49,7 +49,7 @@ export function Batang({ baris, kolomLabel, kolomNilai, desimal, klik, tip }) {
       <div>
         <div className="dbx-batang dbx-batang-divergen">
           {data.map((d, i) => {
-            const Tag = klik && d.nilai > 0 ? 'button' : 'div';
+            const Tag = klik && d.nilai !== 0 ? 'button' : 'div';
             const lebar = Math.min(50, (Math.abs(d.nilai) / maksAbs) * 50);
             return (
               <Tag key={i} {...(Tag === 'button' ? { type: 'button', onClick: () => klik(d.asli, d.nama) } : { tabIndex: 0 })} className="dbx-baris dbx-baris-divergen" aria-label={`${d.nama}: ${angka(d.nilai, desimal)}`} {...petunjuk(tip, isi(d, d.nama))}>
@@ -72,7 +72,7 @@ export function Batang({ baris, kolomLabel, kolomNilai, desimal, klik, tip }) {
   return (
     <div className="dbx-batang">
       {data.map((d, i) => {
-        const Tag = klik && d.nilai > 0 ? 'button' : 'div';
+        const Tag = klik && d.nilai !== 0 ? 'button' : 'div';
         return (
           <Tag key={i} {...(Tag === 'button' ? { type: 'button', onClick: () => klik(d.asli, d.nama) } : { tabIndex: 0 })} className="dbx-baris" aria-label={`${d.nama}: ${angka(d.nilai, desimal)}`} {...petunjuk(tip, isi(d, d.nama))}>
             <span>{d.nama}</span>
