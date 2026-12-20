@@ -42,6 +42,33 @@ export function Batang({ baris, kolomLabel, kolomNilai, desimal, klik, tip }) {
       </div>
     );
   }
+  const adaNegatif = data.some((d) => d.nilai < 0);
+  if (adaNegatif) {
+    const maksAbs = Math.max(...data.map((d) => Math.abs(d.nilai)), 0) || 1;
+    return (
+      <div>
+        <div className="dbx-batang dbx-batang-divergen">
+          {data.map((d, i) => {
+            const Tag = klik && d.nilai > 0 ? 'button' : 'div';
+            const lebar = Math.min(50, (Math.abs(d.nilai) / maksAbs) * 50);
+            return (
+              <Tag key={i} {...(Tag === 'button' ? { type: 'button', onClick: () => klik(d.asli, d.nama) } : { tabIndex: 0 })} className="dbx-baris dbx-baris-divergen" aria-label={`${d.nama}: ${angka(d.nilai, desimal)}`} {...petunjuk(tip, isi(d, d.nama))}>
+                <span>{d.nama}</span>
+                <span className="dbx-jalur dbx-jalur-divergen">
+                  <span className="dbx-plot">
+                    <span className="dbx-garis-tengah" aria-hidden="true" />
+                    {d.nilai !== 0 && <span className={`dbx-isi-div ${d.nilai < 0 ? 'negatif' : 'positif'}`} style={{ width: `${lebar}%` }} />}
+                  </span>
+                  <span className={`dbx-angka${d.nilai < 0 ? ' negatif' : ''}`}>{angka(d.nilai, desimal)}</span>
+                </span>
+              </Tag>
+            );
+          })}
+        </div>
+        <div className="dbx-div-info"><span>← Rugi</span><span>Garis tengah = 0</span><span>Laba →</span></div>
+      </div>
+    );
+  }
   return (
     <div className="dbx-batang">
       {data.map((d, i) => {

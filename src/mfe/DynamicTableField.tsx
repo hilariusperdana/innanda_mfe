@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import * as XLSX from "xlsx";
+import type { Range } from "xlsx";
 import type { AlurkerjaMfeInputProps } from "../shared/types/alurkerja";
 import type { DynamicColumnDef, DynamicTableConfig, IsiDataRule, SyncTotalRule, TableStatePayload } from "../shared/types/tabel";
 import { parseNumber } from "../shared/angka";
@@ -520,7 +520,13 @@ export default function DynamicTableField(input: AlurkerjaMfeInputProps) {
   // Kolom otomatis tidak perlu diisi di Excel. Di tahap lanjutan ia tetap ikut, untuk mengenali baris.
   const bisaDiisi = tampil.filter((c) => c.type !== "formula" && c.type !== "status" && (adaTerkunci || !otomatis.has(c.key)));
 
-  const unduhBuku = (matriks: any[][], kolom: DynamicColumnDef[], merges?: XLSX.Range[]) => {
+  const ambilXlsx = async (): Promise<typeof import("xlsx")> => {
+    const mod: any = await import(/* webpackChunkName: "xlsx" */ "xlsx");
+    return mod.default || mod;
+  };
+
+  const unduhBuku = async (matriks: any[][], kolom: DynamicColumnDef[], merges?: Range[]) => {
+    const XLSX = await ambilXlsx();
     const ws = XLSX.utils.aoa_to_sheet(matriks);
     if (merges) ws["!merges"] = merges;
     ws["!cols"] = (dynGroup && !adaTerkunci ? [{ wch: 6 }] : []).concat(kolom.map((c) => ({ wch: Math.max(14, Math.round((c.width || 130) / 7)) })));
@@ -529,29 +535,33 @@ export default function DynamicTableField(input: AlurkerjaMfeInputProps) {
     XLSX.writeFile(wb, config.templateFileName || "Template_Tabel_Innanda.xlsx");
   };
 
-  const handleDownloadTemplate = () => {
-    if (adaTerkunci) {
-      // Baris yang sudah ada ikut diunduh; pengguna tinggal mengisi kolom yang terbuka lalu mengunggahnya kembali.
-      unduhBuku([bisaDiisi.map((c) => c.label), ...rows.map((r) => bisaDiisi.map((c) => r[c.key] ?? ""))], bisaDiisi);
-      return;
+  const handleDownloadTemplate = async () => {
+    try {
+      if (adaTerkunci) {
+        // Baris yang sudah ada ikut diunduh; pengguna tinggal mengisi kolom yang terbuka lalu mengunggahnya kembali.
+        await unduhBuku([bisaDiisi.map((c) => c.label), ...rows.map((r) => bisaDiisi.map((c) => r[c.key] ?? ""))], bisaDiisi);
+        return;
+      }
+      const contoh = (c: DynamicColumnDef) =>
+        c.type === "number" || c.type === "formula" ? 0 : c.type === "select" ? opsi(c)[0]?.nilai || "" : c.type === "status" ? c.matchText || "Sesuai" : c.placeholder || "";
+      if (dynGroup) {
+        const akhir = 1 + tampil.length + groupCols.length;
+        await unduhBuku(
+          [
+            ["NO", ...tampil.map((c) => c.label), ...groupCols.map(() => dynGroup.groupLabel), dynGroup.totalLabel || "Total"],
+            ["", ...tampil.map(() => ""), ...groupCols, ""],
+            [1, ...tampil.map(contoh), ...groupCols.map(() => 0), 0],
+          ],
+          tampil,
+          [0, ...tampil.map((_, i) => i + 1), akhir].map((c) => ({ s: { r: 0, c }, e: { r: 1, c } }))
+        );
+        return;
+      }
+      const urut = [...bisaDiisi, ...tampil.filter((c) => !bisaDiisi.includes(c) && !otomatis.has(c.key))];
+      await unduhBuku([urut.map((c) => c.label), urut.map(contoh)], urut);
+    } catch (err: any) {
+      setUploadInfo({ type: "galat", text: err?.message || "Template Excel gagal dibuat." });
     }
-    const contoh = (c: DynamicColumnDef) =>
-      c.type === "number" || c.type === "formula" ? 0 : c.type === "select" ? opsi(c)[0]?.nilai || "" : c.type === "status" ? c.matchText || "Sesuai" : c.placeholder || "";
-    if (dynGroup) {
-      const akhir = 1 + tampil.length + groupCols.length;
-      unduhBuku(
-        [
-          ["NO", ...tampil.map((c) => c.label), ...groupCols.map(() => dynGroup.groupLabel), dynGroup.totalLabel || "Total"],
-          ["", ...tampil.map(() => ""), ...groupCols, ""],
-          [1, ...tampil.map(contoh), ...groupCols.map(() => 0), 0],
-        ],
-        tampil,
-        [0, ...tampil.map((_, i) => i + 1), akhir].map((c) => ({ s: { r: 0, c }, e: { r: 1, c } }))
-      );
-      return;
-    }
-    const urut = [...bisaDiisi, ...tampil.filter((c) => !bisaDiisi.includes(c) && !otomatis.has(c.key))];
-    unduhBuku([urut.map((c) => c.label), urut.map(contoh)], urut);
   };
 
   const handleExcelUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -559,6 +569,7 @@ export default function DynamicTableField(input: AlurkerjaMfeInputProps) {
     if (!file) return;
     setUploadInfo(null);
     try {
+      const XLSX = await ambilXlsx();
       const wb = XLSX.read(await file.arrayBuffer(), { type: "array" });
       const sheetName = wb.SheetNames[0];
       const matrix = sheetName ? XLSX.utils.sheet_to_json<any[]>(wb.Sheets[sheetName], { header: 1, defval: "" }) : [];

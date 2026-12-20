@@ -230,6 +230,8 @@ export default function ProjectPreviewPage(rawProps?: any) {
   const [galat, setGalat] = useState("");
   const [mode, setMode] = useState(() => klien.mode());
   const [versi, setVersi] = useState(0);
+  const freshRef = useRef(false);
+  const segarkan = useCallback(() => { freshRef.current = true; setVersi((v) => v + 1); }, []);
   const [pesan, setPesan] = useState<{ jenis: "ok" | "peringatan" | "galat" | "info"; teks: string } | null>(null);
   const [divisiAktif, setDivisiAktif] = useState("Semua");
   const [sibuk, setSibuk] = useState("");
@@ -252,11 +254,11 @@ export default function ProjectPreviewPage(rawProps?: any) {
     setPesan(null);
     const p = { project_id: projectId };
     Promise.allSettled([
-      klien.jalankan(qids.summary, p, dashId),
-      klien.jalankan(qids.survey, p, dashId),
-      klien.jalankan(qids.docs, p, dashId),
-      klien.jalankan(qids.boq, p, dashId),
-      klien.jalankan(qids.proses, p, dashId),
+      klien.jalankan(qids.summary, p, dashId, { segarkan: freshRef.current }),
+      klien.jalankan(qids.survey, p, dashId, { segarkan: freshRef.current }),
+      klien.jalankan(qids.docs, p, dashId, { segarkan: freshRef.current }),
+      klien.jalankan(qids.boq, p, dashId, { segarkan: freshRef.current }),
+      klien.jalankan(qids.proses, p, dashId, { segarkan: freshRef.current }),
     ]).then((hasil) => {
       if (!aktif) return;
       const ambil = (i: number) => (hasil[i].status === "fulfilled" ? (hasil[i] as PromiseFulfilledResult<any[]>).value || [] : []);
@@ -264,7 +266,7 @@ export default function ProjectPreviewPage(rawProps?: any) {
       setData({ summary: ambil(0), survey: ambil(1), docs: ambil(2), boq: ambil(3), proses: ambil(4) });
       if (errors.length) setGalat(errors[0]);
       if (tokenKedaluwarsa(token) && hasil.some((h) => h.status === "rejected" && (h as PromiseRejectedResult).reason?.jenis === "sesi")) muatUlangSesi();
-    }).finally(() => { if (aktif) setLoading(false); });
+    }).finally(() => { if (aktif) { freshRef.current = false; setLoading(false); } });
     return () => { aktif = false; };
   }, [klien, dashId, projectId, qids, mode, versi, siap, token]);
 
@@ -407,7 +409,7 @@ export default function ProjectPreviewPage(rawProps?: any) {
             <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
               <span style={lencana(mode === "TEST" ? "peringatan" : "ok")}>{mode === "TEST" ? "Data uji (Test)" : "Data Live"}</span>
               <button type="button" onClick={() => { if (window.history.length > 1) window.history.back(); else window.close(); }} style={tombol("biasa", "halaman")}>Kembali</button>
-              <button type="button" onClick={() => setVersi((v) => v + 1)} style={tombol("utama", "halaman")}>Perbarui</button>
+              <button type="button" onClick={segarkan} style={tombol("utama", "halaman")}>Perbarui</button>
             </div>
           </div>
         )}
@@ -420,7 +422,12 @@ export default function ProjectPreviewPage(rawProps?: any) {
           </form>
         )}
 
-        {galat && <div role="alert" style={kotakPesan("galat")}>{galat}</div>}
+        {galat && (
+          <div role="alert" style={{ ...kotakPesan("galat"), display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
+            <span>{galat}</span>
+            <button type="button" onClick={segarkan} style={tombol("biasa", "form")}>Coba lagi</button>
+          </div>
+        )}
         {pesan && <div role="status" style={kotakPesan(pesan.jenis)}>{pesan.teks}</div>}
 
         {!projectId ? (
@@ -428,7 +435,7 @@ export default function ProjectPreviewPage(rawProps?: any) {
             Masukkan Project ID di atas untuk membuka preview project.
           </div>
         ) : loading && !summary ? (
-          <div style={{ border: `1px solid ${WARNA.garis}`, borderRadius: 14, background: WARNA.kartu, padding: 24, fontSize: 13, color: WARNA.redup }}>Memuat preview project…</div>
+          <div role="status" aria-live="polite" style={{ border: `1px solid ${WARNA.garis}`, borderRadius: 14, background: WARNA.kartu, padding: 24, fontSize: 13, color: WARNA.redup }}>Memuat preview project…</div>
         ) : !summary ? (
           <div style={{ border: `1px solid ${WARNA.garis}`, borderRadius: 14, background: WARNA.kartu, padding: 24, fontSize: 13, color: WARNA.redup }}>
             Project <strong>{projectId}</strong> tidak ditemukan di data proses.

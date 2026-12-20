@@ -20,6 +20,32 @@ export interface KonfigurasiKlien {
 const keDaftarParameter = (p: any): { name: string; default_value: string }[] =>
   Array.isArray(p) ? p : Object.entries(p || {}).map(([name, v]) => ({ name, default_value: String(v) }));
 
+export interface OpsiAmbil {
+  /** Lewati cache (dipakai tombol Perbarui). */
+  segarkan?: boolean;
+}
+
+const MASA_CACHE = 30_000;
+const cacheHasil = new Map<string, { kedaluwarsa: number; data: any }>();
+const sedangDiambil = new Map<string, Promise<any>>();
+
+function denganCache<T>(kunci: string, segarkan: boolean, muat: () => Promise<T>): Promise<T> {
+  if (!segarkan) {
+    const ada = cacheHasil.get(kunci);
+    if (ada && ada.kedaluwarsa > Date.now()) return Promise.resolve(ada.data as T);
+    const jalan = sedangDiambil.get(kunci);
+    if (jalan) return jalan as Promise<T>;
+  }
+  const janji = muat()
+    .then((data) => {
+      cacheHasil.set(kunci, { kedaluwarsa: Date.now() + MASA_CACHE, data });
+      return data;
+    })
+    .finally(() => { sedangDiambil.delete(kunci); });
+  if (!segarkan) sedangDiambil.set(kunci, janji);
+  return janji;
+}
+
 export function buatKlienLaporan(rawProps: any, config: KonfigurasiKlien = {}) {
   const slug = slugWorkspace(rawProps);
   const tenantId = String(config.tenant_id || idWorkspace(slug) || "");
@@ -44,16 +70,25 @@ export function buatKlienLaporan(rawProps: any, config: KonfigurasiKlien = {}) {
     return isi;
   }
 
+  const kunciMode = () => `${tenantId}|${mode()}`;
+
   return {
     mode,
-    dashboard: (id: string | number) => panggil(`/dashboard/${encodeURIComponent(id)}/app`),
+    dashboard: (id: string | number, opsi: OpsiAmbil = {}) =>
+      denganCache(`dashboard|${kunciMode()}|${id}`, Boolean(opsi.segarkan), () =>
+        panggil(`/dashboard/${encodeURIComponent(id)}/app`)
+      ),
     /** Menjalankan question tersimpan. Anggota biasa bisa membaca bila question ada di dashboard yang terbuka untuk mereka. */
-    async jalankan(questionId: string | number, parameters: any, dashboardId?: string | number): Promise<any[]> {
-      const body: Record<string, any> = { parameters: keDaftarParameter(parameters) };
+    jalankan(questionId: string | number, parameters: any, dashboardId?: string | number, opsi: OpsiAmbil = {}): Promise<any[]> {
+      const daftar = keDaftarParameter(parameters).sort((a, b) => a.name.localeCompare(b.name));
+      const body: Record<string, any> = { parameters: daftar };
       if (dashboardId) body.dashboard_id = Number(dashboardId);
-      const isi = await panggil(`/question/${encodeURIComponent(questionId)}/execute-query`, { method: "POST", body: JSON.stringify(body) });
-      const r = isi?.data?.results ?? isi?.data?.rows ?? isi?.data;
-      return Array.isArray(r) ? r : [];
+      const kunci = `question|${kunciMode()}|${questionId}|${dashboardId ?? ""}|${JSON.stringify(daftar)}`;
+      return denganCache(kunci, Boolean(opsi.segarkan), async () => {
+        const isi = await panggil(`/question/${encodeURIComponent(questionId)}/execute-query`, { method: "POST", body: JSON.stringify(body) });
+        const r = isi?.data?.results ?? isi?.data?.rows ?? isi?.data;
+        return Array.isArray(r) ? r : [];
+      });
     },
     /** Semua baris Database Table yang cocok, per 500, paling banyak 5.000. Hanya Owner/Admin SOP. */
     async baris(tabel: string, filter: Record<string, string> = {}, urut: { kolom?: string; arah?: string } = {}): Promise<any[]> {

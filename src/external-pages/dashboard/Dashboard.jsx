@@ -4,9 +4,7 @@ import { angka, keAngka, keteranganKosong, urutanKolom } from './data';
 import { Bagian, Batang } from './Grafik';
 import Tabel from './Tabel';
 import Periode, { hitungPeriode, JENIS_SAH } from './Periode';
-import ProjectPreviewPage from '../ProjectPreviewPage';
-import SurveyPreviewPage from '../SurveyPreviewPage';
-import DetailPrPoPage from '../DetailPrPoPage';
+import BatasGalat from '../../shared/BatasGalat';
 import { pasangTema } from '../../shared/tema';
 import { useTinggi } from '../../shared/useTinggi';
 import { muatUlangSesi, useJagaSesi } from '../../shared/useSesi';
@@ -14,6 +12,11 @@ import { tokenKedaluwarsa } from '../../shared/sesi';
 import { CSS } from './styles';
 
 pasangTema();
+
+// Preview dibuka dari modal; dimuat terpisah supaya dashboard awal lebih ringan.
+const ProjectPreviewPage = React.lazy(() => import('../ProjectPreviewPage'));
+const SurveyPreviewPage = React.lazy(() => import('../SurveyPreviewPage'));
+const DetailPrPoPage = React.lazy(() => import('../DetailPrPoPage'));
 
 const JUMLAH = 'Jumlah_Data'; // pembatas baris di query; di sini diganti halaman dan dropdown
 const tanpaNomor = (t) => t.replace(/^\d+(\.\w+)*\s+/, '');
@@ -43,13 +46,18 @@ const ambilConfig = (item) => {
   return c.additional_mfe_config && typeof c.additional_mfe_config === 'object' ? c.additional_mfe_config : c;
 };
 
-function Kosong({ judul, pesan }) {
-  return <div className="dbx-kosong"><b>{judul}</b>{pesan}</div>;
+function Kosong({ judul, pesan, onRetry }) {
+  return (
+    <div className="dbx-kosong">
+      <b>{judul}</b>{pesan}
+      {onRetry && <div style={{ marginTop: 10 }}><button type="button" className="dbx-tombol" onClick={onRetry}>Coba lagi</button></div>}
+    </div>
+  );
 }
 
-function Isi({ q, hasil, baris, klik, tip, judul, adaPeriode, klikProject, klikSurvey, klikPr, klikPo }) {
+function Isi({ q, hasil, baris, klik, tip, judul, adaPeriode, klikProject, klikSurvey, klikPr, klikPo, onRetry }) {
   const cfg = q.chart_config || {};
-  if (hasil.galat) return <Kosong judul="Data belum bisa ditampilkan" pesan={hasil.galat} />;
+  if (hasil.galat) return <Kosong judul="Data belum bisa ditampilkan" pesan={hasil.galat} onRetry={onRetry} />;
   const kolom = urutanKolom(q.query, hasil.baris);
   const desimal = cfg.value_format?.decimals;
   if (q.visualization_type === 'number') {
@@ -80,7 +88,7 @@ function Saringan({ p, nilai, ubah, klien, dashId }) {
     else if (f?.source?.kind === 'question') {
       klien.jalankan(f.source.question_id, [], dashId).then((b) => setOpsi(b.map((r) => String(r[f.source.value_column])).map((v) => ({ label: v, value: v })))).catch(() => setOpsi(null));
     }
-  }, [p.name]);
+  }, [klien, dashId, p.name]);
   const label = p.filter_label || p.name.replace(/_/g, ' ');
   return (
     <label className="dbx-isian">{label}
@@ -120,6 +128,7 @@ export default function Dashboard({ item, props, alurkerjaParams }) {
   const klien = useMemo(() => buatKlienLaporan({ alurkerjaParams: params }, config), [params.token, params.activeTenant, config]);
   const dashId = config.dashboard_id;
   const akar = useTinggi();
+  const freshRef = useRef(false);
   const [dash, setDash] = useState(null);
   const [galat, setGalat] = useState(null);
   const [tab, setTab] = useState(null);
@@ -150,11 +159,12 @@ export default function Dashboard({ item, props, alurkerjaParams }) {
   useEffect(() => { const t = setInterval(() => setMode(klien.mode()), 1500); return () => clearInterval(t); }, [klien]);
 
   // Komponen lain di halaman yang sama (mis. pindah buku) bisa meminta kartu saldo dimuat ulang.
+  const segarkan = useCallback(() => { freshRef.current = true; setVersi((v) => v + 1); }, []);
   useEffect(() => {
-    const segarkan = () => setVersi((v) => v + 1);
-    window.addEventListener('innanda_pindah_buku_updated', segarkan);
-    return () => window.removeEventListener('innanda_pindah_buku_updated', segarkan);
-  }, []);
+    const muatUlang = () => segarkan();
+    window.addEventListener('innanda_pindah_buku_updated', muatUlang);
+    return () => window.removeEventListener('innanda_pindah_buku_updated', muatUlang);
+  }, [segarkan]);
 
   useEffect(() => {
     if (!previewProject && !previewSurvey && !previewPr && !previewPo) return undefined;
@@ -168,8 +178,8 @@ export default function Dashboard({ item, props, alurkerjaParams }) {
     if (!params.token) return undefined; // App mengirim token sesaat setelah komponen tampil
     let aktif = true;
     setGalat(null);
-    klien.dashboard(dashId).then((d) => { if (!aktif) return; setDash(d); setTab((t) => t || d.layout_config?.tabs?.[0]?.id || 'semua'); })
-      .catch((e) => { if (!aktif) return; if (e.jenis === 'sesi' && tokenKedaluwarsa(params.token)) muatUlangSesi(); setGalat({ jenis: e.jenis, pesan: e.message }); });
+    klien.dashboard(dashId, { segarkan: freshRef.current }).then((d) => { if (!aktif) return; setDash(d); setTab((t) => t || d.layout_config?.tabs?.[0]?.id || 'semua'); })
+      .catch((e) => { freshRef.current = false; if (!aktif) return; if (e.jenis === 'sesi' && tokenKedaluwarsa(params.token)) muatUlangSesi(); setGalat({ jenis: e.jenis, pesan: e.message }); });
     return () => { aktif = false; };
   }, [klien, dashId, versi]);
 
@@ -193,7 +203,7 @@ export default function Dashboard({ item, props, alurkerjaParams }) {
     let aktif = true;
     const ids = [...new Set(kartu.map((k) => k.question_id))];
     setMuat(Object.fromEntries(ids.map((i) => [i, true])));
-    Promise.all(ids.map((id) => klien.jalankan(id, parameter(pertanyaan[id], nilaiPeriode), dashId)
+    Promise.all(ids.map((id) => klien.jalankan(id, parameter(pertanyaan[id], nilaiPeriode), dashId, { segarkan: freshRef.current })
       .then((b) => ({ baris: b }), (e) => {
         if (aktif && e.jenis === 'sesi') {
           setGalat({ jenis: 'sesi', pesan: e.message });
@@ -202,9 +212,9 @@ export default function Dashboard({ item, props, alurkerjaParams }) {
         return { baris: [], galat: e.message };
       })
       .then((h) => { if (!aktif) return; setHasil((s) => ({ ...s, [id]: h })); setMuat((s) => ({ ...s, [id]: false })); })))
-      .then(() => aktif && setWaktu(new Date()));
+      .then(() => { if (aktif) { freshRef.current = false; setWaktu(new Date()); } });
     return () => { aktif = false; };
-  }, [kartu, klien, parameter, mode, nilaiPeriode]);
+  }, [kartu, klien, parameter, mode, nilaiPeriode, versi]);
 
   const tampilTip = useCallback((isi, x, y) => {
     if (!isi) { setTip(null); return; }
@@ -234,12 +244,12 @@ export default function Dashboard({ item, props, alurkerjaParams }) {
         <div className="dbx-alat">
           <span className="dbx-mode" data-live={mode !== 'TEST'}>{mode === 'TEST' ? 'Data uji (Test)' : 'Data Live'}</span>
           {waktu && <span>Diperbarui {waktu.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}</span>}
-          <button type="button" className="dbx-tombol" onClick={() => setVersi((v) => v + 1)}>Perbarui</button>
+          <button type="button" className="dbx-tombol" onClick={segarkan}>Perbarui</button>
         </div>
       </header>
       {galat && (
         <div className="dbx-galat" role="alert"><span>{galat.pesan}</span>
-          {galat.jenis !== 'konfigurasi' && <button type="button" className="dbx-tombol" onClick={() => (galat.jenis === 'sesi' ? window.location.reload() : setVersi((v) => v + 1))}>{galat.jenis === 'sesi' ? 'Muat ulang halaman' : 'Coba lagi'}</button>}
+          {galat.jenis !== 'konfigurasi' && <button type="button" className="dbx-tombol" onClick={() => (galat.jenis === 'sesi' ? window.location.reload() : segarkan())}>{galat.jenis === 'sesi' ? 'Muat ulang halaman' : 'Coba lagi'}</button>}
         </div>
       )}
       {!dash && !galat && <div className="dbx-rangka" aria-label="Memuat dashboard" />}
@@ -259,7 +269,7 @@ export default function Dashboard({ item, props, alurkerjaParams }) {
           return (
             <section key={k.i} className="dbx-kartu" data-jenis={q.visualization_type} data-muat={!!(muat[q.id] && h)} style={{ '--lebar': k.w }} aria-label={judul}>
               <div className="dbx-judul"><div><h3>{judul}</h3>{q.description && <p>{q.description}</p>}</div></div>
-              {h ? <Isi q={q} hasil={h} baris={ukuran} judul={judul} adaPeriode={!!rentangAktif} tip={tampilTip} klik={k.drill_down?.question_id ? bukaRincian(k, q) : null} klikProject={setPreviewProject} klikSurvey={setPreviewSurvey} klikPr={setPreviewPr} klikPo={setPreviewPo} /> : <div className="dbx-rangka" aria-label="Memuat data" />}
+              {h ? <Isi q={q} hasil={h} baris={ukuran} judul={judul} adaPeriode={!!rentangAktif} tip={tampilTip} klik={k.drill_down?.question_id ? bukaRincian(k, q) : null} klikProject={setPreviewProject} klikSurvey={setPreviewSurvey} klikPr={setPreviewPr} klikPo={setPreviewPo} onRetry={segarkan} /> : <div className="dbx-rangka" aria-label="Memuat data" />}
             </section>
           );
         })}
@@ -284,7 +294,11 @@ export default function Dashboard({ item, props, alurkerjaParams }) {
               <button type="button" className="dbx-tombol" onClick={() => setPreviewProject(null)}>Tutup</button>
             </div>
             <div style={{ overflow: 'auto', padding: 16, background: 'var(--halus)' }}>
-              <ProjectPreviewPage alurkerjaParams={params} item={PREVIEW_ITEM} projectId={previewProject} inline />
+              <React.Suspense fallback={<div className="dbx-kosong" role="status">Memuat preview project…</div>}>
+                <BatasGalat judul="Preview project gagal ditampilkan">
+                  <ProjectPreviewPage alurkerjaParams={params} item={PREVIEW_ITEM} projectId={previewProject} inline />
+                </BatasGalat>
+              </React.Suspense>
             </div>
           </div>
         </div>
@@ -307,7 +321,11 @@ export default function Dashboard({ item, props, alurkerjaParams }) {
               <button type="button" className="dbx-tombol" onClick={() => setPreviewSurvey(null)}>Tutup</button>
             </div>
             <div style={{ overflow: 'auto', padding: 16, background: 'var(--halus)' }}>
-              <SurveyPreviewPage alurkerjaParams={params} item={SURVEY_PREVIEW_ITEM} surveyId={previewSurvey} inline />
+              <React.Suspense fallback={<div className="dbx-kosong" role="status">Memuat preview survey…</div>}>
+                <BatasGalat judul="Preview survey gagal ditampilkan">
+                  <SurveyPreviewPage alurkerjaParams={params} item={SURVEY_PREVIEW_ITEM} surveyId={previewSurvey} inline />
+                </BatasGalat>
+              </React.Suspense>
             </div>
           </div>
         </div>
@@ -330,7 +348,11 @@ export default function Dashboard({ item, props, alurkerjaParams }) {
               <button type="button" className="dbx-tombol" onClick={() => setPreviewPr(null)}>Tutup</button>
             </div>
             <div style={{ overflow: 'auto', padding: 16, background: 'var(--halus)' }}>
-              <DetailPrPoPage alurkerjaParams={params} item={PR_PREVIEW_ITEM} entityId={previewPr} inline />
+              <React.Suspense fallback={<div className="dbx-kosong" role="status">Memuat preview PR…</div>}>
+                <BatasGalat judul="Preview PR gagal ditampilkan">
+                  <DetailPrPoPage alurkerjaParams={params} item={PR_PREVIEW_ITEM} entityId={previewPr} inline />
+                </BatasGalat>
+              </React.Suspense>
             </div>
           </div>
         </div>
@@ -353,7 +375,11 @@ export default function Dashboard({ item, props, alurkerjaParams }) {
               <button type="button" className="dbx-tombol" onClick={() => setPreviewPo(null)}>Tutup</button>
             </div>
             <div style={{ overflow: 'auto', padding: 16, background: 'var(--halus)' }}>
-              <DetailPrPoPage alurkerjaParams={params} item={PO_PREVIEW_ITEM} entityId={previewPo} inline />
+              <React.Suspense fallback={<div className="dbx-kosong" role="status">Memuat preview PO…</div>}>
+                <BatasGalat judul="Preview PO gagal ditampilkan">
+                  <DetailPrPoPage alurkerjaParams={params} item={PO_PREVIEW_ITEM} entityId={previewPo} inline />
+                </BatasGalat>
+              </React.Suspense>
             </div>
           </div>
         </div>

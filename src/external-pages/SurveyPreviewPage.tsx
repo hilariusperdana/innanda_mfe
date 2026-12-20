@@ -160,6 +160,8 @@ export default function SurveyPreviewPage(rawProps?: any) {
   const [galat, setGalat] = useState("");
   const [mode, setMode] = useState(() => klien.mode());
   const [versi, setVersi] = useState(0);
+  const freshRef = useRef(false);
+  const segarkan = useCallback(() => { freshRef.current = true; setVersi((v) => v + 1); }, []);
   const [divisiAktif, setDivisiAktif] = useState("Semua");
   const [pesan, setPesan] = useState<{ jenis: "ok" | "peringatan" | "galat" | "info"; teks: string } | null>(null);
   const [sibuk, setSibuk] = useState("");
@@ -180,8 +182,8 @@ export default function SurveyPreviewPage(rawProps?: any) {
     setGalat("");
     setPesan(null);
     Promise.allSettled([
-      klien.jalankan(qSummary, { survey_id: surveyId }, dashId),
-      klien.jalankan(qDocs, { survey_id: surveyId }, dashId),
+      klien.jalankan(qSummary, { survey_id: surveyId }, dashId, { segarkan: freshRef.current }),
+      klien.jalankan(qDocs, { survey_id: surveyId }, dashId, { segarkan: freshRef.current }),
     ]).then((hasil) => {
       if (!aktif) return;
       const ambil = (i: number) => (hasil[i].status === "fulfilled" ? (hasil[i] as PromiseFulfilledResult<any[]>).value || [] : []);
@@ -190,7 +192,7 @@ export default function SurveyPreviewPage(rawProps?: any) {
       setDocs(ambil(1));
       if (errors.length) setGalat(errors[0]);
       if (tokenKedaluwarsa(token) && hasil.some((h) => h.status === "rejected" && (h as PromiseRejectedResult).reason?.jenis === "sesi")) muatUlangSesi();
-    }).finally(() => { if (aktif) setLoading(false); });
+    }).finally(() => { if (aktif) { freshRef.current = false; setLoading(false); } });
     return () => { aktif = false; };
   }, [klien, dashId, surveyId, qSummary, qDocs, mode, versi, siap, token]);
 
@@ -304,10 +306,15 @@ export default function SurveyPreviewPage(rawProps?: any) {
   return (
     <div className="inn-mfe" style={{ fontFamily: HURUF, color: WARNA.teks, width: "100%", maxWidth: "100%", boxSizing: "border-box" }}>
       <div style={{ display: "grid", gap: 14 }}>
-        {galat && <div role="alert" style={kotakPesan("galat")}>{galat}</div>}
+        {galat && (
+          <div role="alert" style={{ ...kotakPesan("galat"), display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
+            <span>{galat}</span>
+            <button type="button" onClick={segarkan} style={tombol("biasa", "form")}>Coba lagi</button>
+          </div>
+        )}
         {pesan && <div role="status" style={kotakPesan(pesan.jenis)}>{pesan.teks}</div>}
         {loading && !row ? (
-          <div style={{ border: `1px solid ${WARNA.garis}`, borderRadius: 14, background: WARNA.kartu, padding: 24, fontSize: 13, color: WARNA.redup }}>Memuat preview survey…</div>
+          <div role="status" aria-live="polite" style={{ border: `1px solid ${WARNA.garis}`, borderRadius: 14, background: WARNA.kartu, padding: 24, fontSize: 13, color: WARNA.redup }}>Memuat preview survey…</div>
         ) : !row ? (
           <div style={{ border: `1px solid ${WARNA.garis}`, borderRadius: 14, background: WARNA.kartu, padding: 24, fontSize: 13, color: WARNA.redup }}>
             Survey <strong>{surveyId}</strong> tidak ditemukan.

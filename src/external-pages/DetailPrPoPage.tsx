@@ -56,6 +56,8 @@ export default function DetailPrPoPage(rawProps?: any) {
   const [galat, setGalat] = useState("");
   const [mode, setMode] = useState(() => klien.mode());
   const [versi, setVersi] = useState(0);
+  const freshRef = useRef(false);
+  const segarkan = useCallback(() => { freshRef.current = true; setVersi((v) => v + 1); }, []);
   const [pesan, setPesan] = useState<{ jenis: "ok" | "peringatan" | "galat" | "info"; teks: string } | null>(null);
   const [divisiAktif, setDivisiAktif] = useState("Semua");
   const [sibuk, setSibuk] = useState("");
@@ -77,10 +79,10 @@ export default function DetailPrPoPage(rawProps?: any) {
     setPesan(null);
     const p = { [paramName]: entityId };
     Promise.allSettled([
-      klien.jalankan(qids.summary, p, dashId),
-      klien.jalankan(qids.material, p, dashId),
-      klien.jalankan(qids.docs, p, dashId),
-      klien.jalankan(qids.proses, p, dashId),
+      klien.jalankan(qids.summary, p, dashId, { segarkan: freshRef.current }),
+      klien.jalankan(qids.material, p, dashId, { segarkan: freshRef.current }),
+      klien.jalankan(qids.docs, p, dashId, { segarkan: freshRef.current }),
+      klien.jalankan(qids.proses, p, dashId, { segarkan: freshRef.current }),
     ]).then((hasil) => {
       if (!aktif) return;
       const ambil = (i: number) => (hasil[i].status === "fulfilled" ? (hasil[i] as PromiseFulfilledResult<any[]>).value || [] : []);
@@ -88,7 +90,7 @@ export default function DetailPrPoPage(rawProps?: any) {
       setData({ summary: ambil(0), material: ambil(1), docs: ambil(2), proses: ambil(3) });
       if (errors.length) setGalat(errors[0]);
       if (tokenKedaluwarsa(token) && hasil.some((h) => h.status === "rejected" && (h as PromiseRejectedResult).reason?.jenis === "sesi")) muatUlangSesi();
-    }).finally(() => { if (aktif) setLoading(false); });
+    }).finally(() => { if (aktif) { freshRef.current = false; setLoading(false); } });
     return () => { aktif = false; };
   }, [klien, dashId, entityId, paramName, qids, mode, versi, siap, token]);
 
@@ -214,16 +216,21 @@ export default function DetailPrPoPage(rawProps?: any) {
             </div>
             <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
               <span style={lencana(mode === "TEST" ? "peringatan" : "ok")}>{mode === "TEST" ? "Data uji (Test)" : "Data Live"}</span>
-              <button type="button" onClick={() => setVersi((v) => v + 1)} style={tombol("utama", "halaman")}>Perbarui</button>
+              <button type="button" onClick={segarkan} style={tombol("utama", "halaman")}>Perbarui</button>
             </div>
           </div>
         )}
 
-        {galat && <div role="alert" style={kotakPesan("galat")}>{galat}</div>}
+        {galat && (
+          <div role="alert" style={{ ...kotakPesan("galat"), display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
+            <span>{galat}</span>
+            <button type="button" onClick={segarkan} style={tombol("biasa", "form")}>Coba lagi</button>
+          </div>
+        )}
         {pesan && <div role="status" style={kotakPesan(pesan.jenis)}>{pesan.teks}</div>}
 
         {loading && !samar ? (
-          <div style={{ border: `1px solid ${WARNA.garis}`, borderRadius: 14, background: WARNA.kartu, padding: 24, fontSize: 13, color: WARNA.redup }}>Memuat detail {jenis}…</div>
+          <div role="status" aria-live="polite" style={{ border: `1px solid ${WARNA.garis}`, borderRadius: 14, background: WARNA.kartu, padding: 24, fontSize: 13, color: WARNA.redup }}>Memuat detail {jenis}…</div>
         ) : !samar ? (
           <div style={{ border: `1px solid ${WARNA.garis}`, borderRadius: 14, background: WARNA.kartu, padding: 24, fontSize: 13, color: WARNA.redup }}>
             {jenis} <strong>{entityId}</strong> tidak ditemukan di data proses.
