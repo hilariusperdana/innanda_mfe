@@ -87,8 +87,9 @@ export function Batang({ baris, kolomLabel, kolomNilai, desimal, klik, tip }) {
   );
 }
 
-export function Bagian({ baris, kolomLabel, kolomNilai, tip, jenis = 'pie' }) {
-  const data = baris.map((b, i) => ({ nama: namaLabel(b[kolomLabel]), nilai: keAngka(b[kolomNilai]) ?? 0, warna: WARNA[i % WARNA.length] }));
+export function Bagian({ baris, kolomLabel, kolomNilai, tip, klik, jenis = 'pie' }) {
+  const data = baris.map((b, i) => ({ asli: b, nama: namaLabel(b[kolomLabel]), nilai: keAngka(b[kolomNilai]) ?? 0, warna: WARNA[i % WARNA.length] }));
+  const bisaKlik = typeof klik === 'function';
   const total = data.reduce((a, d) => a + d.nilai, 0);
   // Pembulatan sisa terbesar, supaya persentase selalu berjumlah 100%.
   const bulat = data.map((d) => (total > 0 ? (d.nilai / total) * 100 : 0));
@@ -96,9 +97,18 @@ export function Bagian({ baris, kolomLabel, kolomNilai, tip, jenis = 'pie' }) {
   let sisa = total > 0 ? 100 - dasar.reduce((a, b) => a + b, 0) : 0;
   bulat.map((b, i) => [b - dasar[i], i]).sort((x, y) => y[0] - x[0]).forEach(([, i]) => { if (sisa > 0) { dasar[i] += 1; sisa -= 1; } });
   const persen = (i) => `${dasar[i]}%`;
+  const klikItem = (d) => (bisaKlik && d.nilai > 0 ? {
+    role: 'button',
+    tabIndex: 0,
+    onClick: () => klik(d.asli, d.nama),
+    onKeyDown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); klik(d.asli, d.nama); } },
+  } : {});
   const legenda = (
     <ul className="dbx-legenda">
-      {data.map((d, i) => <li key={d.nama}><i style={{ background: d.warna }} /><span>{d.nama}</span><span className="dbx-angka">{angka(d.nilai)}</span><span>{persen(i)}</span></li>)}
+      {data.map((d, i) => {
+        const k = klikItem(d);
+        return <li key={d.nama} {...k} className={bisaKlik && d.nilai > 0 ? 'dbx-legenda-klik' : undefined}><i style={{ background: d.warna }} /><span>{d.nama}</span><span className="dbx-angka">{angka(d.nilai)}</span><span>{persen(i)}</span></li>;
+      })}
     </ul>
   );
   if (jenis === 'funnel') {
@@ -106,7 +116,7 @@ export function Bagian({ baris, kolomLabel, kolomNilai, tip, jenis = 'pie' }) {
       <div>
         <div className="dbx-utuh" aria-hidden="true">
           {data.map((d, i) => d.nilai > 0 && (
-            <span key={d.nama} style={{ flex: `${d.nilai} 1 0`, background: d.warna }} {...petunjuk(tip, { nilai: angka(d.nilai), nama: d.nama, catatan: `${persen(i)} dari ${angka(total)}` })} />
+            <span key={d.nama} style={{ flex: `${d.nilai} 1 0`, background: d.warna, ...(bisaKlik ? { cursor: 'pointer' } : null) }} onClick={bisaKlik ? () => klik(d.asli, d.nama) : undefined} {...petunjuk(tip, { nilai: angka(d.nilai), nama: d.nama, catatan: `${persen(i)} dari ${angka(total)}` })} />
           ))}
         </div>
         {legenda}
@@ -133,11 +143,11 @@ export function Bagian({ baris, kolomLabel, kolomNilai, tip, jenis = 'pie' }) {
   const satu = potong.length === 1;
   return (
     <div className="dbx-donat-bungkus">
-      <svg className="dbx-donat" viewBox="0 0 180 180" role="img" aria-label={`Total ${angka(total)}`}>
+      <svg className={`dbx-donat${bisaKlik ? ' dbx-donat-klik' : ''}`} viewBox="0 0 180 180" role="img" aria-label={`Total ${angka(total)}`}>
         {satu
-          ? <circle cx={tengah} cy={tengah} r={(rLuar + rDalam) / 2} fill="none" stroke={potong[0].d.warna} strokeWidth={rLuar - rDalam} tabIndex={0} aria-label={`${potong[0].d.nama}: ${angka(potong[0].d.nilai)} (${persen(potong[0].i)})`} {...petunjuk(tip, isiPotong(potong[0].d, potong[0].i))} />
+          ? <circle cx={tengah} cy={tengah} r={(rLuar + rDalam) / 2} fill="none" stroke={potong[0].d.warna} strokeWidth={rLuar - rDalam} tabIndex={0} aria-label={`${potong[0].d.nama}: ${angka(potong[0].d.nilai)} (${persen(potong[0].i)})`} {...petunjuk(tip, isiPotong(potong[0].d, potong[0].i))} {...klikItem(potong[0].d)} />
           : potong.map((p) => (
-            <path key={p.d.nama} d={busur(p.mulai, p.akhir)} fill={p.d.warna} tabIndex={0} aria-label={`${p.d.nama}: ${angka(p.d.nilai)} (${persen(p.i)})`} {...petunjuk(tip, isiPotong(p.d, p.i))} />
+            <path key={p.d.nama} d={busur(p.mulai, p.akhir)} fill={p.d.warna} tabIndex={0} aria-label={`${p.d.nama}: ${angka(p.d.nilai)} (${persen(p.i)})`} {...petunjuk(tip, isiPotong(p.d, p.i))} {...klikItem(p.d)} />
           ))}
         <text x={tengah} y="86" textAnchor="middle" className="dbx-donat-nilai">{angka(total)}</text>
         <text x={tengah} y="103" textAnchor="middle" className="dbx-donat-label">Total</text>

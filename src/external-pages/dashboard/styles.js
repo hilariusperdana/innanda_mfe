@@ -66,6 +66,8 @@ export const CSS = `
 .dbx-judul p{font-size:13px;color:var(--redup);max-width:75ch}
 .dbx-nilai{font-size:24px;font-size:clamp(16px,7.5cqw,24px);font-weight:600;line-height:1.25;letter-spacing:-.015em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .dbx-nilai[data-nol=true]{color:var(--redup)}
+.dbx-nilai-klik{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:left;text-decoration:underline dotted;text-underline-offset:4px;text-decoration-color:var(--garis)}
+.dbx-nilai-klik:hover,.dbx-nilai-klik:focus-visible{color:var(--utama);outline:none}
 .dbx-batang{display:grid;grid-template-columns:fit-content(50%) minmax(0,1fr);gap:2px 12px}
 .dbx .dbx-baris{display:grid;grid-column:1/-1;grid-template-columns:subgrid;align-items:center;width:100%;min-height:30px;padding:2px 6px;border-radius:8px;text-align:left}
 .dbx .dbx-baris:hover,.dbx .dbx-baris:focus-visible{background:var(--halus)}
@@ -94,6 +96,7 @@ export const CSS = `
 .dbx-donat-bungkus{display:flex;flex-direction:column;align-items:center;gap:10px}
 .dbx-donat{display:block;width:160px;max-width:70%;height:auto;overflow:visible}
 .dbx-donat path,.dbx-donat circle{cursor:default;transition:opacity .15s}
+.dbx-donat-klik path,.dbx-donat-klik circle{cursor:pointer}
 .dbx-donat path{stroke:var(--kartu);stroke-width:2;stroke-linejoin:round}
 .dbx-donat path:hover,.dbx-donat path:focus,.dbx-donat circle:hover,.dbx-donat circle:focus{opacity:.82;outline:none}
 .dbx-donat text{fill:var(--teks);font-family:inherit}
@@ -105,6 +108,8 @@ button.dbx-tautan{background:none;border:0;padding:0;font:inherit;cursor:pointer
 .dbx-tautan:hover{color:var(--teks)}
 .dbx-legenda{display:grid;gap:2px;margin:0;padding:0;list-style:none}
 .dbx-legenda li{display:grid;grid-template-columns:10px minmax(0,1fr) auto 48px;gap:10px;align-items:center;min-height:28px}
+.dbx-legenda li.dbx-legenda-klik{cursor:pointer}
+.dbx-legenda li.dbx-legenda-klik:hover,.dbx-legenda li.dbx-legenda-klik:focus-visible{background:var(--halus);border-radius:8px;outline:none}
 .dbx-legenda i{width:10px;height:10px;border-radius:3px}
 .dbx-legenda li>span:last-child{color:var(--redup);text-align:right;font-variant-numeric:tabular-nums}
 .dbx-alat-tabel{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between;margin-bottom:8px}

@@ -69,7 +69,11 @@ function Isi({ q, hasil, baris, klik, tip, judul, adaPeriode, klikProject, klikS
   if (q.visualization_type === 'number') {
     const n = keAngka(hasil.baris[0]?.[cfg.value_column || kolom[0]]);
     const satuan = (q.title.match(/\((Rp|hari)\)\s*$/) || [])[1];
-    return <div className="dbx-nilai" data-nol={!n}>{satuan === 'Rp' ? 'Rp' : ''}{angka(n ?? 0, desimal)}{satuan === 'hari' ? ' hari' : ''}</div>;
+    const isiNilai = `${satuan === 'Rp' ? 'Rp' : ''}${angka(n ?? 0, desimal)}${satuan === 'hari' ? ' hari' : ''}`;
+    if (klik) {
+      return <button type="button" className="dbx-nilai dbx-nilai-klik" data-nol={!n} onClick={() => klik(hasil.baris[0] || {}, isiNilai)} title="Klik untuk melihat rincian">{isiNilai}</button>;
+    }
+    return <div className="dbx-nilai" data-nol={!n}>{isiNilai}</div>;
   }
   const kosong = keteranganKosong(hasil.baris, kolom);
   if (kosong) return <Kosong {...kosong} judul={adaPeriode ? 'Tidak ada data pada periode ini' : kosong.judul} pesan={adaPeriode ? 'Coba periode lain, atau pilih Semua waktu.' : kosong.pesan} />;
@@ -81,7 +85,7 @@ function Isi({ q, hasil, baris, klik, tip, judul, adaPeriode, klikProject, klikS
     return <Batang baris={hasil.baris} kolomLabel={cfg.x_axis || kolom[0]} kolomNilai={(cfg.y_axis || [kolom[1]])[0]} desimal={desimal} klik={klik} tip={tip} />;
   }
   if (['pie', 'funnel'].includes(q.visualization_type)) {
-    return <Bagian baris={hasil.baris} kolomLabel={cfg.label_column || kolom[0]} kolomNilai={cfg.value_column || kolom[1]} tip={tip} jenis={q.visualization_type} />;
+    return <Bagian baris={hasil.baris} kolomLabel={cfg.label_column || kolom[0]} kolomNilai={cfg.value_column || kolom[1]} tip={tip} klik={klik} jenis={q.visualization_type} />;
   }
   return <Tabel judul={judul} kolom={kolom} baris={hasil.baris} awal={baris} onProjectClick={klikProject} onSurveyClick={klikSurvey} onPrClick={klikPr} onPoClick={klikPo} onInvoiceClick={klikInvoice} />;
 }
