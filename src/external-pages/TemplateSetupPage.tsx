@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import PizZip from "pizzip";
 import { ambilApi, slugWorkspace } from "../shared/sesi";
 import { bacaMaster, jalurMaster, slugTemplate, type BarisMaster } from "../shared/masterdata";
 import { konfigurasiWorkspace } from "../shared/konfigurasi";
@@ -50,6 +51,103 @@ const pesanGalat = async (res: Response): Promise<string> => {
   return pesan || `Permintaan gagal (HTTP ${res.status}).`;
 };
 
+const POLA_PENANDA = /\{\{\s*[^}]+\s*\}\}|\$\{\s*[^}]+\s*\}/g;
+const daftarPenanda = (teks: string): string[] => [...new Set(teks.match(POLA_PENANDA) || [])].sort();
+
+interface PratinjauDok {
+  kode: string;
+  nama: string;
+  url: string;
+  loading: boolean;
+  error?: string;
+  teks?: string;
+  penanda?: string[];
+  ukuran?: number;
+  blobUrl?: string;
+  terpotong?: boolean;
+}
+interface PratinjauEmail {
+  kode: string;
+  nama: string;
+  kepada: string;
+  subjek: string;
+  isi: string;
+  penanda: string[];
+}
+
+function teksDariXmlWord(xml: string): string[] {
+  const doc = new DOMParser().parseFromString(xml, "application/xml");
+  if (doc.getElementsByTagName("parsererror").length) return [];
+  const out: string[] = [];
+  const ambilTeks = (node: Node): string => {
+    let s = "";
+    const anak = node.childNodes;
+    for (let i = 0; i < anak.length; i++) {
+      const a: any = anak[i];
+      if (!a.tagName) {
+        if (a.nodeType === 3) s += a.nodeValue || "";
+        continue;
+      }
+      const tag = String(a.tagName).toLowerCase();
+      if (tag === "w:t") s += a.textContent || "";
+      else if (tag === "w:tab") s += "\t";
+      else if (tag === "w:br" || tag === "w:cr") s += "\n";
+      else if (tag === "w:instrtext" || tag === "w:deltext") { /* lewati */ }
+      else s += ambilTeks(a);
+    }
+    return s;
+  };
+  const prosesBlok = (parent: Element) => {
+    const anak = Array.from(parent.children);
+    for (const el of anak) {
+      const tag = String(el.tagName).toLowerCase();
+      if (tag === "w:p") {
+        const t = ambilTeks(el).replace(/\s+$/g, "");
+        if (t.trim()) out.push(t);
+      } else if (tag === "w:tbl") {
+        const rows = Array.from(el.children).filter((c) => String(c.tagName).toLowerCase() === "w:tr");
+        for (const tr of rows) {
+          const cells = Array.from(tr.children).filter((c) => String(c.tagName).toLowerCase() === "w:tc");
+          const vals = cells.map((tc) => {
+            const ps = Array.from(tc.getElementsByTagName("w:p")).map((p) => ambilTeks(p).trim()).filter(Boolean);
+            return ps.join(" ");
+          });
+          if (vals.some((v) => v)) out.push(vals.join(" | "));
+        }
+      } else if (tag === "w:sdt" || tag === "w:sdtcontent") {
+        prosesBlok(el);
+      } else if (el.getElementsByTagName("w:p").length || el.getElementsByTagName("w:tbl").length) {
+        prosesBlok(el);
+      }
+    }
+  };
+  const body = doc.getElementsByTagName("w:body")[0];
+  if (body) prosesBlok(body);
+  else if (doc.documentElement) prosesBlok(doc.documentElement);
+  return out;
+}
+
+function bacaTeksTemplate(zip: PizZip): { teks: string; penanda: string[] } {
+  const bagian = Object.keys(zip.files).filter((f) => /^word\/(document|header\d*|footer\d*)\.xml$/i.test(f));
+  bagian.sort((a, b) => {
+    const urut = (x: string) => (x.toLowerCase().includes("document") ? 0 : x.toLowerCase().includes("header") ? 1 : 2);
+    return urut(a) - urut(b) || a.localeCompare(b);
+  });
+  const baris: string[] = [];
+  for (const path of bagian) {
+    const isi = zip.file(path)?.asText() || "";
+    const hasil = teksDariXmlWord(isi);
+    if (!hasil.length) continue;
+    if (!path.toLowerCase().includes("document")) {
+      baris.push(path.toLowerCase().includes("header") ? "— Header —" : "— Footer —");
+    }
+    baris.push(...hasil);
+    if (!path.toLowerCase().includes("document")) baris.push("");
+  }
+  const teks = baris.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+  return { teks, penanda: daftarPenanda(teks) };
+}
+
 export default function TemplateSetupPage(rawProps?: any) {
   const root = rawProps || {};
   const params = root?.alurkerjaParams || root?.props?.alurkerjaParams || {};
@@ -72,6 +170,9 @@ export default function TemplateSetupPage(rawProps?: any) {
   const [galat, setGalat] = useState("");
   const [pesan, setPesan] = useState<{ jenis: "ok" | "peringatan" | "galat" | "info"; teks: string } | null>(null);
   const [sibuk, setSibuk] = useState(false);
+  const [pratinjauDok, setPratinjauDok] = useState<PratinjauDok | null>(null);
+  const [pratinjauEmail, setPratinjauEmail] = useState<PratinjauEmail | null>(null);
+  const objUrlDok = useRef<string | null>(null);
 
   const [editDokId, setEditDokId] = useState<string | number | null>(null);
   const [editEmailId, setEditEmailId] = useState<string | number | null>(null);
@@ -261,6 +362,64 @@ export default function TemplateSetupPage(rawProps?: any) {
     }
   };
 
+  useEffect(() => () => { if (objUrlDok.current) URL.revokeObjectURL(objUrlDok.current); }, []);
+
+  const tutupPratinjauDok = useCallback(() => {
+    if (objUrlDok.current) { URL.revokeObjectURL(objUrlDok.current); objUrlDok.current = null; }
+    setPratinjauDok(null);
+  }, []);
+
+  const bukaPratinjauDok = useCallback(async (kodeInput: string, namaInput: string, urlInput: string) => {
+    const kode = kodeInput.trim().toUpperCase();
+    const nama = namaInput.trim() || kode || "Template";
+    if (objUrlDok.current) { URL.revokeObjectURL(objUrlDok.current); objUrlDok.current = null; }
+    setPratinjauDok({ kode, nama, url: urlInput, loading: true });
+    try {
+      const alamat = urlInput.trim() || (kode ? `${basisTemplate || "https://hilariusperdana.github.io/innanda_mfe/templates/"}${kode}.docx` : "");
+      if (!alamat) throw new Error("Template URL belum diisi.");
+      const res = await fetch(alamat, { cache: "no-cache" });
+      if (!res.ok) throw new Error(`File template tidak bisa diunduh (HTTP ${res.status}). Periksa Template URL.`);
+      const buf = await res.arrayBuffer();
+      const zip = new PizZip(buf);
+      if (!zip.file("word/document.xml")) throw new Error("File bukan dokumen Word (.docx) yang valid.");
+      const { teks, penanda } = bacaTeksTemplate(zip);
+      if (!teks.trim()) throw new Error("Isi template kosong / tidak terbaca.");
+      const blobUrl = URL.createObjectURL(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" }));
+      objUrlDok.current = blobUrl;
+      setPratinjauDok({ kode, nama, url: alamat, loading: false, teks, penanda, ukuran: buf.byteLength, blobUrl, terpotong: teks.length > 30000 });
+    } catch (err: any) {
+      setPratinjauDok({ kode, nama, url: urlInput, loading: false, error: err?.message || "Gagal memuat preview template." });
+    }
+  }, [basisTemplate]);
+
+  const bukaPratinjauEmail = useCallback((baris: BarisMaster | Record<string, any>) => {
+    const d: any = (baris as any)?.data || baris || {};
+    const teks = `${d.subjek || ""}\n${d.isi_email || ""}`;
+    setPratinjauEmail({
+      kode: String(d.kode_template || "-"),
+      nama: String(d.nama_template || "-"),
+      kepada: String(d.kepada || "-"),
+      subjek: String(d.subjek || "-"),
+      isi: String(d.isi_email || "-"),
+      penanda: daftarPenanda(teks),
+    });
+  }, []);
+
+  const tutupPratinjauEmail = useCallback(() => setPratinjauEmail(null), []);
+
+  useEffect(() => {
+    if (!pratinjauDok && !pratinjauEmail) return undefined;
+    const h = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        if (objUrlDok.current) { URL.revokeObjectURL(objUrlDok.current); objUrlDok.current = null; }
+        setPratinjauDok(null);
+        setPratinjauEmail(null);
+      }
+    };
+    window.addEventListener("keydown", h);
+    return () => window.removeEventListener("keydown", h);
+  }, [pratinjauDok, pratinjauEmail]);
+
   const label: React.CSSProperties = { display: "grid", gap: 4, fontSize: 12.5, color: WARNA.redup };
   const input: React.CSSProperties = {
     height: 36, padding: "0 12px", fontSize: 13, fontFamily: "inherit", color: WARNA.teks,
@@ -294,6 +453,12 @@ export default function TemplateSetupPage(rawProps?: any) {
         .tp-aksi{display:flex;gap:4px;flex-wrap:wrap}
         .tp-kosong{padding:24px;text-align:center;font-size:13px;color:${WARNA.redup}}
         .tp-preview{border:1px dashed ${WARNA.garis};border-radius:10px;padding:12px;background:${WARNA.halus};font-size:12.5px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;max-height:220px;overflow:auto}
+        .tp-pre{white-space:pre-wrap;font-size:12.5px;line-height:1.55;background:${WARNA.halus};border:1px solid ${WARNA.garis};border-radius:10px;padding:14px;max-height:56vh;overflow:auto;overflow-wrap:anywhere}
+        .tp-chip{display:inline-block;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;background:${WARNA.halus};border:1px solid ${WARNA.garis};border-radius:6px;padding:1px 6px;margin:0 4px 4px 0}
+        .tp-modal{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:16px}
+        .tp-modal-kotak{width:min(920px,100%);max-height:92vh;display:flex;flex-direction:column;background:${WARNA.kartu};border:1px solid ${WARNA.garis};border-radius:14px;overflow:hidden;box-shadow:0 18px 60px rgba(0,0,0,.3)}
+        .tp-modal-kepala{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid ${WARNA.garis}}
+        .tp-modal-isi{padding:14px 16px;overflow:auto;display:grid;gap:10px}
         .tp-petunjuk{font-size:11.5px;color:${WARNA.redup}}
       `}</style>
 
@@ -361,6 +526,7 @@ export default function TemplateSetupPage(rawProps?: any) {
                           <td style={{ color: WARNA.redup }}>{d.proses_terkait || "-"}</td>
                           <td>
                             <div className="tp-aksi">
+                              <button type="button" onClick={() => bukaPratinjauDok(String(d.template_code || ""), String(d.nama_template || ""), String(d.template_url || ""))} style={tombol("biasa", "form")}>Preview</button>
                               <button type="button" onClick={() => pilihDok(b)} style={tombol("biasa", "form")}>Ubah</button>
                               <button type="button" onClick={() => hapusDokumen(b)} disabled={sibuk} style={tombol("hapus", "form")}>Hapus</button>
                             </div>
@@ -408,6 +574,7 @@ export default function TemplateSetupPage(rawProps?: any) {
                 <textarea style={area} value={fd.keterangan} onChange={(e) => setFd((s) => ({ ...s, keterangan: e.target.value }))} />
               </label>
               <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", flexWrap: "wrap" }}>
+                <button type="button" onClick={() => bukaPratinjauDok(fd.template_code, fd.nama_template, fd.template_url)} disabled={sibuk || (!fd.template_code.trim() && !fd.template_url.trim())} style={{ ...tombol("biasa", "form"), marginRight: "auto" }}>Preview Template</button>
                 {editDokId != null && <button type="button" onClick={() => pilihDok(null)} disabled={sibuk} style={tombol("biasa", "form")}>Batal Ubah</button>}
                 <button type="button" onClick={simpanDokumen} disabled={sibuk} style={tombol("utama", "form")}>{sibuk ? "Menyimpan…" : editDokId != null ? "Simpan Perubahan" : "Tambah Template"}</button>
               </div>
@@ -445,6 +612,7 @@ export default function TemplateSetupPage(rawProps?: any) {
                           <td><span style={lencana(aktif ? "ok" : "peringatan")}>{aktif ? "Aktif" : "Nonaktif"}</span></td>
                           <td>
                             <div className="tp-aksi">
+                              <button type="button" onClick={() => bukaPratinjauEmail(b)} style={tombol("biasa", "form")}>Preview</button>
                               <button type="button" onClick={() => pilihEmail(b)} style={tombol("biasa", "form")}>Ubah</button>
                               <button type="button" onClick={() => hapusEmail(b)} disabled={sibuk} style={tombol("hapus", "form")}>Hapus</button>
                             </div>
@@ -513,6 +681,91 @@ export default function TemplateSetupPage(rawProps?: any) {
               </div>
             </div>
           </section>
+        </div>
+      )}
+
+      {pratinjauDok && (
+        <div className="tp-modal" role="dialog" aria-modal="true" aria-label={`Preview template dokumen ${pratinjauDok.kode || pratinjauDok.nama}`} onClick={tutupPratinjauDok}>
+          <div className="tp-modal-kotak" onClick={(e) => e.stopPropagation()}>
+            <div className="tp-modal-kepala">
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontSize: 15, fontWeight: 600 }}>Preview Template Dokumen</div>
+                <div style={{ fontSize: 12, color: WARNA.redup, marginTop: 2 }}>
+                  {pratinjauDok.kode || "-"} · {pratinjauDok.nama || "-"}
+                </div>
+              </div>
+              <div style={{ display: "flex", gap: 8, flexShrink: 0, flexWrap: "wrap", justifyContent: "flex-end" }}>
+                {pratinjauDok.blobUrl && (
+                  <a href={pratinjauDok.blobUrl} download={`${pratinjauDok.kode || "template"}.docx`} style={{ ...tombol("utama", "form"), textDecoration: "none" }}>Unduh .docx</a>
+                )}
+                {pratinjauDok.url && /^https?:\/\//.test(pratinjauDok.url) && (
+                  <a href={pratinjauDok.url} target="_blank" rel="noreferrer" style={{ ...tombol("biasa", "form"), textDecoration: "none" }}>Buka URL</a>
+                )}
+                <button type="button" onClick={tutupPratinjauDok} style={tombol("biasa", "form")}>Tutup</button>
+              </div>
+            </div>
+            <div className="tp-modal-isi">
+              {pratinjauDok.loading ? (
+                <div style={{ padding: 28, textAlign: "center", fontSize: 13, color: WARNA.redup }}>Memuat isi template…</div>
+              ) : pratinjauDok.error ? (
+                <div role="alert" style={kotakPesan("galat")}>{pratinjauDok.error}</div>
+              ) : (
+                <>
+                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", fontSize: 12, color: WARNA.redup }}>
+                    <span style={{ overflowWrap: "anywhere" }}>{pratinjauDok.url}</span>
+                    {pratinjauDok.ukuran != null && <span>· {(pratinjauDok.ukuran / 1024).toFixed(1)} KB</span>}
+                  </div>
+                  <div>
+                    <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 4 }}>Penanda yang dikenali ({pratinjauDok.penanda?.length || 0})</div>
+                    {(pratinjauDok.penanda || []).length ? (
+                      <div>{pratinjauDok.penanda!.map((p) => <span key={p} className="tp-chip">{p}</span>)}</div>
+                    ) : (
+                      <div className="tp-petunjuk">Tidak ada penanda variabel pada template ini.</div>
+                    )}
+                  </div>
+                  <div>
+                    <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 4 }}>Isi Template</div>
+                    <div className="tp-pre">{pratinjauDok.teks!.slice(0, 30000)}{pratinjauDok.terpotong ? "\n\n… (pratinjau dipotong; unduh file untuk melihat lengkap)" : ""}</div>
+                  </div>
+                  <div className="tp-petunjuk">Pratinjau teks diambil langsung dari file Word (.docx). Tata letak, logo, dan tabel lengkap terlihat saat dokumen diunduh atau dicetak.</div>
+                </>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {pratinjauEmail && (
+        <div className="tp-modal" role="dialog" aria-modal="true" aria-label={`Preview template email ${pratinjauEmail.kode}`} onClick={tutupPratinjauEmail}>
+          <div className="tp-modal-kotak" onClick={(e) => e.stopPropagation()}>
+            <div className="tp-modal-kepala">
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontSize: 15, fontWeight: 600 }}>Preview Template Email</div>
+                <div style={{ fontSize: 12, color: WARNA.redup, marginTop: 2 }}>
+                  {pratinjauEmail.kode} · {pratinjauEmail.nama}
+                </div>
+              </div>
+              <button type="button" onClick={tutupPratinjauEmail} style={tombol("biasa", "form")}>Tutup</button>
+            </div>
+            <div className="tp-modal-isi">
+              <div style={{ display: "grid", gridTemplateColumns: "auto minmax(0,1fr)", gap: "4px 10px", fontSize: 12.5 }}>
+                <span style={{ color: WARNA.redup }}>Kepada</span><span style={{ overflowWrap: "anywhere" }}>{pratinjauEmail.kepada}</span>
+                <span style={{ color: WARNA.redup }}>Subjek</span><span style={{ fontWeight: 600, overflowWrap: "anywhere" }}>{pratinjauEmail.subjek}</span>
+              </div>
+              <div>
+                <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 4 }}>Penanda yang dikenali ({pratinjauEmail.penanda.length})</div>
+                {pratinjauEmail.penanda.length ? (
+                  <div>{pratinjauEmail.penanda.map((p) => <span key={p} className="tp-chip">{p}</span>)}</div>
+                ) : (
+                  <div className="tp-petunjuk">Tidak ada penanda variabel pada template email ini.</div>
+                )}
+              </div>
+              <div>
+                <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 4 }}>Isi Email</div>
+                <div className="tp-pre">{pratinjauEmail.isi}</div>
+              </div>
+            </div>
+          </div>
         </div>
       )}
     </div>
