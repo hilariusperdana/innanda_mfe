@@ -162,6 +162,7 @@ export default function TemplateSetupPage(rawProps?: any) {
   const slugDok = String(config.slug_dokumen || slugTemplate(propsForApi));
   const slugEmail = String(config.slug_email || konfigurasiWorkspace(slug).masterTemplateEmail);
   const judul = config.judul || "Kelola Template Dokumen & Email";
+  const tanpaJudul = ["ya", "true", "1"].includes(String(config.tanpa_judul ?? "").toLowerCase());
 
   const [tab, setTab] = useState<JenisTab>("dokumen");
   const [dokumen, setDokumen] = useState<BarisMaster[]>([]);
@@ -517,13 +518,15 @@ export default function TemplateSetupPage(rawProps?: any) {
         .tp-petunjuk{font-size:11.5px;color:${WARNA.redup}}
       `}</style>
 
-      <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
-        <div>
-          <h2 style={{ margin: 0, fontSize: 18, fontWeight: 600 }}>{judul}</h2>
-          <p style={{ margin: "4px 0 0", fontSize: 12.5, color: WARNA.redup }}>
-            Atur template dokumen Word dan template email notifikasi tanpa membuka menu Master Data.
-          </p>
-        </div>
+      <div style={{ display: "flex", flexWrap: "wrap", justifyContent: tanpaJudul ? "flex-end" : "space-between", alignItems: "center", gap: 10 }}>
+        {!tanpaJudul && (
+          <div>
+            <h2 style={{ margin: 0, fontSize: 18, fontWeight: 600 }}>{judul}</h2>
+            <p style={{ margin: "4px 0 0", fontSize: 12.5, color: WARNA.redup }}>
+              Atur template dokumen Word dan template email notifikasi tanpa membuka menu Master Data.
+            </p>
+          </div>
+        )}
         <button type="button" onClick={() => muat(true)} disabled={memuat || sibuk} style={tombol("utama", "halaman")}>
           {memuat ? "Memuat…" : "Perbarui"}
         </button>
