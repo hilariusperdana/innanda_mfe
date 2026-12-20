@@ -50,6 +50,7 @@ module.exports = (_env, argv) => ({
         "./pindah_buku": "./src/external-pages/PindahBukuPage.tsx",
         "./history_viewer": "./src/external-pages/HistoryViewerPage.tsx",
         "./table_preset_builder": "./src/external-pages/TablePresetBuilderPage.tsx",
+        "./template_setup": "./src/external-pages/TemplateSetupPage.tsx",
       },
       shared: {
         react: { singleton: true, requiredVersion: false },

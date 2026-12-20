@@ -4,6 +4,7 @@ interface KonfigurasiWorkspace {
   tenantId: string;
   masterPreset: string;
   masterTemplate: string;
+  masterTemplateEmail: string;
   masterPindahBuku: string;
 }
 
@@ -12,6 +13,7 @@ const WORKSPACE: Record<string, KonfigurasiWorkspace> = {
     tenantId: "87",
     masterPreset: "Master-Preset-Tabel-MFE-Iy302",
     masterTemplate: "Master-Template-Dokumen-YhzHf",
+    masterTemplateEmail: "Master-Template-Email",
     masterPindahBuku: "Pindah-Buku-CkDBa",
   },
 };
