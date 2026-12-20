@@ -180,6 +180,8 @@ export default function TemplateSetupPage(rawProps?: any) {
 
   const [editDokId, setEditDokId] = useState<string | number | null>(null);
   const [editEmailId, setEditEmailId] = useState<string | number | null>(null);
+  const [formDokTerbuka, setFormDokTerbuka] = useState(false);
+  const [formEmailTerbuka, setFormEmailTerbuka] = useState(false);
   const [dokEditAsli, setDokEditAsli] = useState<Record<string, any>>({});
   const [emailEditAsli, setEmailEditAsli] = useState<Record<string, any>>({});
   const [fd, setFd] = useState<FormDokumen>(formDokKosong);
@@ -261,6 +263,7 @@ export default function TemplateSetupPage(rawProps?: any) {
       if (json?.success === false) throw new Error(String(json?.message || "Gagal menyimpan template dokumen."));
       setPesan({ jenis: "ok", teks: `Template dokumen ${kode} berhasil disimpan.` });
       pilihDok(null);
+      setFormDokTerbuka(false);
       await muat(true);
     } catch (err: any) {
       setPesan({ jenis: "galat", teks: err?.message || "Gagal menyimpan template dokumen." });
@@ -278,7 +281,7 @@ export default function TemplateSetupPage(rawProps?: any) {
       const res = await ambilApi(`${jalurMaster(slugDok, propsForApi)}/${encodeURIComponent(String(baris.id))}`, { method: "DELETE" }, propsForApi);
       if (!res.ok) throw new Error(await pesanGalat(res));
       setPesan({ jenis: "ok", teks: `Template dokumen ${kode} dihapus.` });
-      if (editDokId === baris.id) pilihDok(null);
+      if (editDokId === baris.id) { pilihDok(null); setFormDokTerbuka(false); }
       await muat(true);
     } catch (err: any) {
       setPesan({ jenis: "galat", teks: err?.message || "Gagal menghapus template dokumen." });
@@ -340,6 +343,7 @@ export default function TemplateSetupPage(rawProps?: any) {
       if (json?.success === false) throw new Error(String(json?.message || "Gagal menyimpan template email."));
       setPesan({ jenis: "ok", teks: `Template email ${kode} berhasil disimpan.` });
       pilihEmail(null);
+      setFormEmailTerbuka(false);
       await muat(true);
     } catch (err: any) {
       setPesan({ jenis: "galat", teks: err?.message || "Gagal menyimpan template email." });
@@ -357,7 +361,7 @@ export default function TemplateSetupPage(rawProps?: any) {
       const res = await ambilApi(`${jalurMaster(slugEmail, propsForApi)}/${encodeURIComponent(String(baris.id))}`, { method: "DELETE" }, propsForApi);
       if (!res.ok) throw new Error(await pesanGalat(res));
       setPesan({ jenis: "ok", teks: `Template email ${kode} dihapus.` });
-      if (editEmailId === baris.id) pilihEmail(null);
+      if (editEmailId === baris.id) { pilihEmail(null); setFormEmailTerbuka(false); }
       await muat(true);
     } catch (err: any) {
       setPesan({ jenis: "galat", teks: err?.message || "Gagal menghapus template email." });
@@ -471,6 +475,10 @@ export default function TemplateSetupPage(rawProps?: any) {
   };
   const area: React.CSSProperties = { ...input, height: "auto", minHeight: 110, padding: "8px 12px", resize: "vertical", lineHeight: 1.45 };
   const kartu: React.CSSProperties = { border: `1px solid ${WARNA.garis}`, borderRadius: 14, background: WARNA.kartu, padding: 18 };
+  const modalForm: React.CSSProperties = {
+    ...kartu, position: "fixed", zIndex: 9999, top: "50%", left: "50%", transform: "translate(-50%, -50%)",
+    width: "min(560px, calc(100vw - 32px))", maxHeight: "90vh", overflow: "auto", boxShadow: "0 18px 60px rgba(0,0,0,.3)",
+  };
   const tabStyle = (aktif: boolean): React.CSSProperties => ({
     flex: "1 1 0", height: 40, padding: "0 14px", border: `1px solid ${aktif ? WARNA.utama : WARNA.garis}`, borderRadius: 9999,
     background: aktif ? WARNA.utama : WARNA.kartu, color: aktif ? WARNA.utamaDi : WARNA.teks,
@@ -485,8 +493,7 @@ export default function TemplateSetupPage(rawProps?: any) {
       <style>{`
         .tp-halaman{--tp-merah:${WARNA.merah};max-width:1120px;margin:0 auto;display:grid;gap:14px}
         .tp-tab{display:flex;gap:8px;width:100%}
-        .tp-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,0.85fr);gap:14px;align-items:start}
-        @media (max-width:820px){.tp-grid{grid-template-columns:minmax(0,1fr)}}
+        .tp-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:start}
         .tp-gulir{overflow:auto;border:1px solid ${WARNA.garis};border-radius:10px;max-height:460px}
         .tp-tabel{width:100%;border-collapse:collapse;min-width:560px}
         .tp-tabel th{position:sticky;top:0;z-index:1;background:${WARNA.halus};font-size:11.5px;font-weight:600;color:${WARNA.redup};text-align:left;padding:9px 10px;border-bottom:1px solid ${WARNA.garis}}
@@ -531,10 +538,10 @@ export default function TemplateSetupPage(rawProps?: any) {
       {pesan && <div role="status" style={kotakPesan(pesan.jenis)}>{pesan.teks}</div>}
 
       <div className="tp-tab" role="tablist">
-        <button type="button" role="tab" aria-selected={tab === "dokumen"} onClick={() => { setTab("dokumen"); resetPesan(); }} style={tabStyle(tab === "dokumen")}>
+        <button type="button" role="tab" aria-selected={tab === "dokumen"} onClick={() => { setTab("dokumen"); resetPesan(); setFormDokTerbuka(false); setFormEmailTerbuka(false); }} style={tabStyle(tab === "dokumen")}>
           Template Dokumen ({dokumen.length})
         </button>
-        <button type="button" role="tab" aria-selected={tab === "email"} onClick={() => { setTab("email"); resetPesan(); }} style={tabStyle(tab === "email")}>
+        <button type="button" role="tab" aria-selected={tab === "email"} onClick={() => { setTab("email"); resetPesan(); setFormDokTerbuka(false); setFormEmailTerbuka(false); }} style={tabStyle(tab === "email")}>
           Template Email ({email.length})
         </button>
       </div>
@@ -549,7 +556,7 @@ export default function TemplateSetupPage(rawProps?: any) {
                 <h3 style={{ margin: 0, fontSize: 15, fontWeight: 600 }}>Daftar Template Dokumen</h3>
                 <div className="tp-petunjuk">Tabel Master Data: {slugDok}</div>
               </div>
-              <button type="button" onClick={() => pilihDok(null)} style={tombol("lembut", "form")}>+ Tambah Template</button>
+              <button type="button" onClick={() => { pilihDok(null); setFormDokTerbuka(true); }} style={tombol("lembut", "form")}>+ Tambah Template</button>
             </div>
             {!dokumen.length ? (
               <div className="tp-kosong">Belum ada template dokumen. Klik “+ Tambah Template” untuk membuat.</div>
@@ -575,7 +582,7 @@ export default function TemplateSetupPage(rawProps?: any) {
                           <td>
                             <div className="tp-aksi">
                               <button type="button" onClick={() => bukaPratinjauDok(String(d.template_code || ""), String(d.nama_template || ""), String(d.template_url || ""))} style={tombol("biasa", "form")}>Preview</button>
-                              <button type="button" onClick={() => pilihDok(b)} style={tombol("biasa", "form")}>Ubah</button>
+                              <button type="button" onClick={() => { pilihDok(b); setFormDokTerbuka(true); }} style={tombol("biasa", "form")}>Ubah</button>
                               <button type="button" onClick={() => hapusDokumen(b)} disabled={sibuk} style={tombol("hapus", "form")}>Hapus</button>
                             </div>
                           </td>
@@ -588,10 +595,13 @@ export default function TemplateSetupPage(rawProps?: any) {
             )}
           </section>
 
-          <section style={kartu}>
-            <div style={{ marginBottom: 12 }}>
-              <h3 style={{ margin: 0, fontSize: 15, fontWeight: 600 }}>{editDokId != null ? "Ubah Template Dokumen" : "Tambah Template Dokumen"}</h3>
-              <div className="tp-petunjuk">Dipakai oleh komponen DocGenerator (PR, PO, Invoice, Surat Jalan, Opname, BAST, dll).</div>
+          <section style={formDokTerbuka ? modalForm : { display: "none" }} role={formDokTerbuka ? "dialog" : undefined} aria-modal={formDokTerbuka ? true : undefined} aria-label="Form template dokumen">
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8, marginBottom: 12 }}>
+              <div>
+                <h3 style={{ margin: 0, fontSize: 15, fontWeight: 600 }}>{editDokId != null ? "Ubah Template Dokumen" : "Tambah Template Dokumen"}</h3>
+                <div className="tp-petunjuk">Dipakai oleh komponen DocGenerator (PR, PO, Invoice, Surat Jalan, Opname, BAST, dll).</div>
+              </div>
+              <button type="button" onClick={() => { setFormDokTerbuka(false); pilihDok(null); }} style={tombol("biasa", "form")}>Tutup</button>
             </div>
             <div style={{ display: "grid", gap: 10 }}>
               <label style={label}>Kode Template
@@ -637,7 +647,7 @@ export default function TemplateSetupPage(rawProps?: any) {
                 <h3 style={{ margin: 0, fontSize: 15, fontWeight: 600 }}>Daftar Template Email</h3>
                 <div className="tp-petunjuk">Tabel Master Data: {slugEmail}</div>
               </div>
-              <button type="button" onClick={() => pilihEmail(null)} style={tombol("lembut", "form")}>+ Tambah Template</button>
+              <button type="button" onClick={() => { pilihEmail(null); setFormEmailTerbuka(true); }} style={tombol("lembut", "form")}>+ Tambah Template</button>
             </div>
             {!email.length ? (
               <div className="tp-kosong">Belum ada template email. Klik “+ Tambah Template” untuk membuat.</div>
@@ -661,7 +671,7 @@ export default function TemplateSetupPage(rawProps?: any) {
                           <td>
                             <div className="tp-aksi">
                               <button type="button" onClick={() => bukaPratinjauEmail(b)} style={tombol("biasa", "form")}>Preview</button>
-                              <button type="button" onClick={() => pilihEmail(b)} style={tombol("biasa", "form")}>Ubah</button>
+                              <button type="button" onClick={() => { pilihEmail(b); setFormEmailTerbuka(true); }} style={tombol("biasa", "form")}>Ubah</button>
                               <button type="button" onClick={() => hapusEmail(b)} disabled={sibuk} style={tombol("hapus", "form")}>Hapus</button>
                             </div>
                           </td>
@@ -674,10 +684,13 @@ export default function TemplateSetupPage(rawProps?: any) {
             )}
           </section>
 
-          <section style={kartu}>
-            <div style={{ marginBottom: 12 }}>
-              <h3 style={{ margin: 0, fontSize: 15, fontWeight: 600 }}>{editEmailId != null ? "Ubah Template Email" : "Tambah Template Email"}</h3>
-              <div className="tp-petunjuk">Isi email boleh memakai variabel, mis. {"{{nama_project}}"}, {"{{nomor_po}}"}, {"{{vendor}}"}, {"{{nilai}}"}.</div>
+          <section style={formEmailTerbuka ? modalForm : { display: "none" }} role={formEmailTerbuka ? "dialog" : undefined} aria-modal={formEmailTerbuka ? true : undefined} aria-label="Form template email">
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8, marginBottom: 12 }}>
+              <div>
+                <h3 style={{ margin: 0, fontSize: 15, fontWeight: 600 }}>{editEmailId != null ? "Ubah Template Email" : "Tambah Template Email"}</h3>
+                <div className="tp-petunjuk">Isi email boleh memakai variabel, mis. {"{{nama_project}}"}, {"{{nomor_po}}"}, {"{{vendor}}"}, {"{{nilai}}"}.</div>
+              </div>
+              <button type="button" onClick={() => { setFormEmailTerbuka(false); pilihEmail(null); }} style={tombol("biasa", "form")}>Tutup</button>
             </div>
             <div style={{ display: "grid", gap: 10 }}>
               <label style={label}>Kode Template
@@ -730,6 +743,17 @@ export default function TemplateSetupPage(rawProps?: any) {
             </div>
           </section>
         </div>
+      )}
+
+      {((tab === "dokumen" && formDokTerbuka) || (tab === "email" && formEmailTerbuka)) && (
+        <div
+          aria-hidden="true"
+          onClick={() => {
+            if (tab === "dokumen") { setFormDokTerbuka(false); pilihDok(null); }
+            else { setFormEmailTerbuka(false); pilihEmail(null); }
+          }}
+          style={{ position: "fixed", inset: 0, zIndex: 9998, background: "rgba(0,0,0,.5)" }}
+        />
       )}
 
       {pratinjauDok && (
