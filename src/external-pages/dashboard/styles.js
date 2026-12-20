@@ -130,7 +130,7 @@ button.dbx-tautan{background:none;border:0;padding:0;font:inherit;cursor:pointer
 .dbx-tip{position:absolute;z-index:20;pointer-events:none;max-width:260px;padding:8px 12px;border:1px solid var(--garis);border-radius:10px;background:var(--kartu);box-shadow:0 6px 20px rgba(0,0,0,.12);font-size:13px}
 .dbx-tip b{display:block;font-size:14px;font-weight:600}
 .dbx-tip span{color:var(--redup)}
-.dbx-panel{width:min(860px,calc(100vw - 32px));max-height:calc(100dvh - 64px);padding:20px;border:1px solid var(--garis);border-radius:16px;background:var(--kartu);color:var(--teks)}
+.dbx-panel{position:fixed;inset:0;margin:auto;width:min(860px,calc(100vw - 32px));max-height:calc(100dvh - 64px);overflow:auto;padding:20px;border:1px solid var(--garis);border-radius:16px;background:var(--kartu);color:var(--teks);box-sizing:border-box;box-shadow:0 18px 60px rgba(0,0,0,.25)}
 .dbx-panel::backdrop{background:rgba(0,0,0,.4)}
 @container (max-width:860px){.dbx-kartu{grid-column:span 12}.dbx-kartu[data-jenis=number]{grid-column:span 6}}
 @container (max-width:460px){.dbx-kartu[data-jenis=number]{grid-column:span 12}}
