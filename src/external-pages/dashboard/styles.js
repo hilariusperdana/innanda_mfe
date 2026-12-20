@@ -66,7 +66,8 @@ export const CSS = `
 .dbx-judul p{font-size:13px;color:var(--redup);max-width:75ch}
 .dbx-nilai{font-size:24px;font-size:clamp(16px,7.5cqw,24px);font-weight:600;line-height:1.25;letter-spacing:-.015em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .dbx-nilai[data-nol=true]{color:var(--redup)}
-.dbx-nilai-klik{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:left;text-decoration:underline dotted;text-underline-offset:4px;text-decoration-color:var(--garis)}
+.dbx-nilai-klik{font-family:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:left;text-decoration:underline dotted;text-underline-offset:4px;text-decoration-color:var(--garis)}
+.dbx-nilai-klik[data-nol=true]{color:var(--redup)}
 .dbx-nilai-klik:hover,.dbx-nilai-klik:focus-visible{color:var(--utama);outline:none}
 .dbx-batang{display:grid;grid-template-columns:fit-content(50%) minmax(0,1fr);gap:2px 12px}
 .dbx .dbx-baris{display:grid;grid-column:1/-1;grid-template-columns:subgrid;align-items:center;width:100%;min-height:30px;padding:2px 6px;border-radius:8px;text-align:left}
