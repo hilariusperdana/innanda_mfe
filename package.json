@@ -10,6 +10,7 @@
     "template": "node scripts/buat-template.mjs"
   },
   "dependencies": {
+    "docx-preview": "^0.4.1",
     "pizzip": "^3.3.0",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",

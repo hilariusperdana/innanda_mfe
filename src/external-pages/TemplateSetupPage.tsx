@@ -173,6 +173,10 @@ export default function TemplateSetupPage(rawProps?: any) {
   const [pratinjauDok, setPratinjauDok] = useState<PratinjauDok | null>(null);
   const [pratinjauEmail, setPratinjauEmail] = useState<PratinjauEmail | null>(null);
   const objUrlDok = useRef<string | null>(null);
+  const bufDokRef = useRef<ArrayBuffer | null>(null);
+  const dokRef = useRef<HTMLDivElement | null>(null);
+  const [modePratinjau, setModePratinjau] = useState<"dokumen" | "teks">("dokumen");
+  const [galatRender, setGalatRender] = useState("");
 
   const [editDokId, setEditDokId] = useState<string | number | null>(null);
   const [editEmailId, setEditEmailId] = useState<string | number | null>(null);
@@ -366,6 +370,8 @@ export default function TemplateSetupPage(rawProps?: any) {
 
   const tutupPratinjauDok = useCallback(() => {
     if (objUrlDok.current) { URL.revokeObjectURL(objUrlDok.current); objUrlDok.current = null; }
+    bufDokRef.current = null;
+    setGalatRender("");
     setPratinjauDok(null);
   }, []);
 
@@ -373,6 +379,9 @@ export default function TemplateSetupPage(rawProps?: any) {
     const kode = kodeInput.trim().toUpperCase();
     const nama = namaInput.trim() || kode || "Template";
     if (objUrlDok.current) { URL.revokeObjectURL(objUrlDok.current); objUrlDok.current = null; }
+    bufDokRef.current = null;
+    setGalatRender("");
+    setModePratinjau("dokumen");
     setPratinjauDok({ kode, nama, url: urlInput, loading: true });
     try {
       const alamat = urlInput.trim() || (kode ? `${basisTemplate || "https://hilariusperdana.github.io/innanda_mfe/templates/"}${kode}.docx` : "");
@@ -386,6 +395,7 @@ export default function TemplateSetupPage(rawProps?: any) {
       if (!teks.trim()) throw new Error("Isi template kosong / tidak terbaca.");
       const blobUrl = URL.createObjectURL(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" }));
       objUrlDok.current = blobUrl;
+      bufDokRef.current = buf;
       setPratinjauDok({ kode, nama, url: alamat, loading: false, teks, penanda, ukuran: buf.byteLength, blobUrl, terpotong: teks.length > 30000 });
     } catch (err: any) {
       setPratinjauDok({ kode, nama, url: urlInput, loading: false, error: err?.message || "Gagal memuat preview template." });
@@ -406,6 +416,40 @@ export default function TemplateSetupPage(rawProps?: any) {
   }, []);
 
   const tutupPratinjauEmail = useCallback(() => setPratinjauEmail(null), []);
+
+  useEffect(() => {
+    if (!pratinjauDok || pratinjauDok.loading || pratinjauDok.error) return undefined;
+    if (modePratinjau !== "dokumen") return undefined;
+    const el = dokRef.current;
+    const buf = bufDokRef.current;
+    if (!el || !buf) return undefined;
+    let batal = false;
+    el.innerHTML = "";
+    setGalatRender("");
+    (async () => {
+      try {
+        const { renderAsync } = await import("docx-preview");
+        if (batal) return;
+        await renderAsync(buf.slice(0), el, undefined, {
+          className: "tp-docx",
+          inWrapper: true,
+          ignoreWidth: false,
+          ignoreHeight: false,
+          ignoreFonts: false,
+          breakPages: true,
+          ignoreLastRenderedPageBreak: true,
+          renderHeaders: true,
+          renderFooters: true,
+          renderFootnotes: false,
+          renderEndnotes: false,
+          useBase64URL: true,
+        });
+      } catch (err: any) {
+        if (!batal) setGalatRender(err?.message || "Gagal menampilkan tampilan dokumen.");
+      }
+    })();
+    return () => { batal = true; el.innerHTML = ""; };
+  }, [pratinjauDok, modePratinjau]);
 
   useEffect(() => {
     if (!pratinjauDok && !pratinjauEmail) return undefined;
@@ -454,6 +498,10 @@ export default function TemplateSetupPage(rawProps?: any) {
         .tp-kosong{padding:24px;text-align:center;font-size:13px;color:${WARNA.redup}}
         .tp-preview{border:1px dashed ${WARNA.garis};border-radius:10px;padding:12px;background:${WARNA.halus};font-size:12.5px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;max-height:220px;overflow:auto}
         .tp-pre{white-space:pre-wrap;font-size:12.5px;line-height:1.55;background:${WARNA.halus};border:1px solid ${WARNA.garis};border-radius:10px;padding:14px;max-height:56vh;overflow:auto;overflow-wrap:anywhere}
+        .tp-dok{background:#eceff3;border:1px solid ${WARNA.garis};border-radius:10px;padding:14px;overflow:auto;max-height:62vh}
+        .tp-dok .docx-wrapper{background:transparent!important;padding:0!important;display:flex;flex-direction:column;align-items:center;gap:14px}
+        .tp-dok .docx-wrapper>section.docx{box-shadow:0 2px 12px rgba(0,0,0,.18);margin:0 auto!important;max-width:100%;background:#fff}
+        .dark .tp-dok{background:#11161d}
         .tp-chip{display:inline-block;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;background:${WARNA.halus};border:1px solid ${WARNA.garis};border-radius:6px;padding:1px 6px;margin:0 4px 4px 0}
         .tp-modal{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;padding:16px}
         .tp-modal-kotak{width:min(920px,100%);max-height:92vh;display:flex;flex-direction:column;background:${WARNA.kartu};border:1px solid ${WARNA.garis};border-radius:14px;overflow:hidden;box-shadow:0 18px 60px rgba(0,0,0,.3)}
@@ -711,23 +759,48 @@ export default function TemplateSetupPage(rawProps?: any) {
                 <div role="alert" style={kotakPesan("galat")}>{pratinjauDok.error}</div>
               ) : (
                 <>
-                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", fontSize: 12, color: WARNA.redup }}>
-                    <span style={{ overflowWrap: "anywhere" }}>{pratinjauDok.url}</span>
-                    {pratinjauDok.ukuran != null && <span>· {(pratinjauDok.ukuran / 1024).toFixed(1)} KB</span>}
+                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "space-between", alignItems: "center" }}>
+                    <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                      <button type="button" onClick={() => setModePratinjau("dokumen")}
+                        style={{ height: 30, padding: "0 12px", borderRadius: 9999, border: `1px solid ${modePratinjau === "dokumen" ? WARNA.utama : WARNA.garis}`, background: modePratinjau === "dokumen" ? WARNA.utama : WARNA.kartu, color: modePratinjau === "dokumen" ? WARNA.utamaDi : WARNA.teks, fontSize: 12, fontWeight: modePratinjau === "dokumen" ? 600 : 500, cursor: "pointer", fontFamily: "inherit" }}>
+                        Tampilan Dokumen
+                      </button>
+                      <button type="button" onClick={() => setModePratinjau("teks")}
+                        style={{ height: 30, padding: "0 12px", borderRadius: 9999, border: `1px solid ${modePratinjau === "teks" ? WARNA.utama : WARNA.garis}`, background: modePratinjau === "teks" ? WARNA.utama : WARNA.kartu, color: modePratinjau === "teks" ? WARNA.utamaDi : WARNA.teks, fontSize: 12, fontWeight: modePratinjau === "teks" ? 600 : 500, cursor: "pointer", fontFamily: "inherit" }}>
+                        Teks &amp; Penanda
+                      </button>
+                    </div>
+                    <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", fontSize: 12, color: WARNA.redup }}>
+                      <span style={{ overflowWrap: "anywhere" }}>{pratinjauDok.url}</span>
+                      {pratinjauDok.ukuran != null && <span>· {(pratinjauDok.ukuran / 1024).toFixed(1)} KB</span>}
+                    </div>
                   </div>
-                  <div>
-                    <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 4 }}>Penanda yang dikenali ({pratinjauDok.penanda?.length || 0})</div>
-                    {(pratinjauDok.penanda || []).length ? (
-                      <div>{pratinjauDok.penanda!.map((p) => <span key={p} className="tp-chip">{p}</span>)}</div>
+                  {modePratinjau === "dokumen" ? (
+                    galatRender ? (
+                      <>
+                        <div role="alert" style={kotakPesan("galat")}>{galatRender} Menampilkan teks mentah template:</div>
+                        <div className="tp-pre">{(pratinjauDok.teks || "").slice(0, 30000)}</div>
+                      </>
                     ) : (
-                      <div className="tp-petunjuk">Tidak ada penanda variabel pada template ini.</div>
-                    )}
-                  </div>
-                  <div>
-                    <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 4 }}>Isi Template</div>
-                    <div className="tp-pre">{pratinjauDok.teks!.slice(0, 30000)}{pratinjauDok.terpotong ? "\n\n… (pratinjau dipotong; unduh file untuk melihat lengkap)" : ""}</div>
-                  </div>
-                  <div className="tp-petunjuk">Pratinjau teks diambil langsung dari file Word (.docx). Tata letak, logo, dan tabel lengkap terlihat saat dokumen diunduh atau dicetak.</div>
+                      <div ref={dokRef} className="tp-dok" aria-label="Tampilan dokumen template" />
+                    )
+                  ) : (
+                    <>
+                      <div>
+                        <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 4 }}>Penanda yang dikenali ({pratinjauDok.penanda?.length || 0})</div>
+                        {(pratinjauDok.penanda || []).length ? (
+                          <div>{pratinjauDok.penanda!.map((p) => <span key={p} className="tp-chip">{p}</span>)}</div>
+                        ) : (
+                          <div className="tp-petunjuk">Tidak ada penanda variabel pada template ini.</div>
+                        )}
+                      </div>
+                      <div>
+                        <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 4 }}>Isi Template</div>
+                        <div className="tp-pre">{(pratinjauDok.teks || "").slice(0, 30000)}{pratinjauDok.terpotong ? "\n\n… (pratinjau dipotong; unduh file untuk melihat lengkap)" : ""}</div>
+                      </div>
+                    </>
+                  )}
+                  <div className="tp-petunjuk">Tampilan dokumen dirender dari file Word (.docx) seperti membuka dokumen di Word/Google Docs. Gunakan “Teks &amp; Penanda” untuk teks mentah dan daftar variabel.</div>
                 </>
               )}
             </div>
