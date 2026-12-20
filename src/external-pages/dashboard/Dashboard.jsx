@@ -17,6 +17,7 @@ pasangTema();
 const ProjectPreviewPage = React.lazy(() => import('../ProjectPreviewPage'));
 const SurveyPreviewPage = React.lazy(() => import('../SurveyPreviewPage'));
 const DetailPrPoPage = React.lazy(() => import('../DetailPrPoPage'));
+const KursManualPage = React.lazy(() => import('../KursManualPage'));
 
 const JUMLAH = 'Jumlah_Data'; // pembatas baris di query; di sini diganti halaman dan dropdown
 const tanpaNomor = (t) => t.replace(/^\d+(\.\w+)*\s+/, '');
@@ -280,6 +281,13 @@ export default function Dashboard({ item, props, alurkerjaParams }) {
           );
         })}
       </div>
+      {config.komponen_tambahan === 'kurs_manual' && tab === (config.tab_kurs_manual || 't2') && (
+        <React.Suspense fallback={<div className="dbx-kosong" role="status">Memuat panel kurs…</div>}>
+          <BatasGalat judul="Panel update kurs gagal ditampilkan">
+            <KursManualPage alurkerjaParams={params} item={{ additional_mfe_config: { judul: config.judul_kurs || 'Update Kurs Manual', inline: true } }} inline />
+          </BatasGalat>
+        </React.Suspense>
+      )}
       {tip && <div className="dbx-tip" role="status" style={{ left: tip.kiri, top: tip.atas }}><b>{tip.nilai}</b><span>{tip.nama}{tip.catatan ? ` · ${tip.catatan}` : ''}</span></div>}
       <Rincian buka={buka} tutup={() => setBuka(null)} klikProject={setPreviewProject} klikSurvey={setPreviewSurvey} klikPr={setPreviewPr} klikPo={setPreviewPo} klikInvoice={setPreviewInvoice} />
       {previewProject && (

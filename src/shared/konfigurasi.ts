@@ -6,6 +6,7 @@ interface KonfigurasiWorkspace {
   masterTemplate: string;
   masterTemplateEmail: string;
   masterPindahBuku: string;
+  masterKurs: string;
 }
 
 const WORKSPACE: Record<string, KonfigurasiWorkspace> = {
@@ -15,6 +16,7 @@ const WORKSPACE: Record<string, KonfigurasiWorkspace> = {
     masterTemplate: "Master-Template-Dokumen-YhzHf",
     masterTemplateEmail: "Master-Template-Email",
     masterPindahBuku: "Pindah-Buku-CkDBa",
+    masterKurs: "Master-Kurs",
   },
 };
 
