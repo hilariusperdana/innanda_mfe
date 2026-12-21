@@ -7,7 +7,7 @@ import { buatKlienLaporan } from "../shared/laporan";
 import { bacaPilihan, bacaPreset } from "../shared/masterdata";
 import {
   bacaTabel, barisDiLuarDaftar, cariKode, computeRow, createEmptyRow, isiDariData, isiDariExcel, isiDariMaster, kolomMaster, kolomTampil, kolomTerkunci, kosong,
-  kunciOtomatis, MAX_CHUNKS, CHUNK_SIZE, periksaTabel, petaIsiData, potongIsi, samakanTeks, type PilihanMaster,
+  kunciOtomatis, MAX_CHUNKS, CHUNK_SIZE, periksaTabel, petaIsiData, potongIsi, samakanTeks, saringPilihan, type PilihanMaster,
 } from "../shared/tabel";
 import { HURUF, kotakPesan, lencana, tombol, WARNA } from "../shared/tema";
 import { useSesi } from "../shared/useSesi";
@@ -305,7 +305,16 @@ export default function DynamicTableField(input: AlurkerjaMfeInputProps) {
     bacaPilihan(columns, input).then((p) => { if (aktif) { setMaster(p.pilihan); setMasterGagal(p.gagal); } });
     return () => { aktif = false; };
   }, [kunciMaster, siap, token]);
-  const opsi = (col: DynamicColumnDef) => master[col.key]?.opsi || (col.options || []).map((o) => ({ nilai: o, label: "", teks: o }));
+  // Nilai field lain atau variabel proses (tanpa membaca nilai tabel ini sendiri), untuk `saringMaster`
+  const nilaiLain = (key: string): any => {
+    for (const c of [form?.getValues?.(key), alurkerjaParams?.[key], alurkerjaParams?.processVariables?.[key], alurkerjaParams?.variables?.[key], alurkerjaParams?.task?.variables?.[key], alurkerjaParams?.data?.[key]]) {
+      const v = c && typeof c === "object" && "value" in c ? c.value : c;
+      if (v !== undefined && v !== null && v !== "") return v;
+    }
+    return undefined;
+  };
+  const pilihanKolom = (col: DynamicColumnDef) => (col.saringMaster ? saringPilihan(master[col.key], col.saringMaster.kolom, nilaiLain(col.saringMaster.dariField)) : master[col.key]);
+  const opsi = (col: DynamicColumnDef) => pilihanKolom(col)?.opsi || (col.options || []).map((o) => ({ nilai: o, label: "", teks: o }));
 
   const fieldName = item?.name || "dynamicTableData";
   const isReadOnly = Boolean(item?.disabled || config.readOnly);
@@ -438,7 +447,7 @@ export default function DynamicTableField(input: AlurkerjaMfeInputProps) {
       return `Isi tabel melebihi kapasitas (${summary.serialized.length.toLocaleString("id-ID")} dari ${(MAX_CHUNKS * CHUNK_SIZE).toLocaleString("id-ID")} karakter). Kurangi baris atau persingkat keterangan.`;
     }
     for (const c of tampil) {
-      const baris = c.type === "select" && !tertutup(c) ? barisDiLuarDaftar(rows, c, master[c.key], nilaiLamaRef.current[c.key]) : [];
+      const baris = c.type === "select" && !tertutup(c) ? barisDiLuarDaftar(rows, c, pilihanKolom(c), nilaiLamaRef.current[c.key]) : [];
       if (baris.length) return `Pilih ${c.label} dari daftar di baris ${baris.slice(0, 10).join(", ")}${baris.length > 10 ? ", …" : ""}.`;
     }
     return periksaTabel(rows, tampil, config, isRequired);
@@ -607,7 +616,7 @@ export default function DynamicTableField(input: AlurkerjaMfeInputProps) {
         const v = baris[colIndices[col.key]];
         if (col.type === "number") return parseNumber(v);
         const teks = String(v ?? "").trim();
-        return col.type === "select" ? cariKode(teks, master[col.key], kolomMaster(col)) ?? teks : teks;
+        return col.type === "select" ? cariKode(teks, pilihanKolom(col), kolomMaster(col)) ?? teks : teks;
       };
 
       if (adaTerkunci) {
@@ -765,7 +774,7 @@ export default function DynamicTableField(input: AlurkerjaMfeInputProps) {
       const isi = kosong(val) ? "" : String(val);
       const adaDiDaftar = opts.some((o) => samakanTeks(o.nilai) === samakanTeks(isi));
       if (opts.length > BATAS_DAFTAR) {
-        const asing = barisDiLuarDaftar([row], col, master[col.key], nilaiLamaRef.current[col.key]).length > 0;
+        const asing = barisDiLuarDaftar([row], col, pilihanKolom(col), nilaiLamaRef.current[col.key]).length > 0;
         return (
           <td key={col.key} style={tdStyle}>
             <CariPilihan
@@ -774,7 +783,7 @@ export default function DynamicTableField(input: AlurkerjaMfeInputProps) {
               namaSel={namaSel}
               keterangan={adaDiDaftar ? opts.find((o) => samakanTeks(o.nilai) === samakanTeks(isi))?.teks : undefined}
               gaya={asing ? gayaGalat : gayaIsian}
-              cari={(teks) => cariKode(teks, master[col.key], kolomMaster(col))}
+              cari={(teks) => cariKode(teks, pilihanKolom(col), kolomMaster(col))}
               onPilih={(v) => updateCell(rowIdx, col.key, v)}
             />
           </td>

@@ -133,6 +133,18 @@ export function susunPilihan(daftar: Record<string, any>[], kolom: string, label
   return hasil;
 }
 
+/** Wilayah disamakan tanpa awalan "Provinsi", huruf besar, spasi, dan tanda baca ("Prov. Jawa Timur" = "jawa timur"). */
+export const samakanWilayah = (v: any): string => String(v ?? "").trim().toLowerCase().replace(/^(provinsi|prov\.?)\s+/, "").replace(/[^a-z0-9]/g, "");
+
+/** Pilihan yang rekamannya punya `kolom` = `nilai`. Nilai kosong, kolom kosong, atau tidak ada yang cocok: pilihan apa adanya. */
+export function saringPilihan(pilihan: PilihanMaster | undefined, kolom: string | undefined, nilai: any): PilihanMaster | undefined {
+  const cari = samakanWilayah(nilai);
+  if (!pilihan || !kolom || !cari) return pilihan;
+  const rekaman = new Map([...pilihan.rekaman].filter(([, data]) => samakanWilayah(data?.[kolom]) === cari));
+  if (!rekaman.size) return pilihan;
+  return { opsi: pilihan.opsi.filter((o) => rekaman.has(samakan(o.nilai))), rekaman };
+}
+
 /** Rekaman master kedua disusun ulang memakai nama kolom master utama. */
 export const samakanKolom = (daftar: Record<string, any>[], dari: string, ke: string, labelDari?: string, labelKe?: string): Record<string, any>[] =>
   daftar.map((d) => ({ active: d.active, status: d.status, status_aktif: d.status_aktif, [ke]: d[dari], ...(labelDari && labelKe ? { [labelKe]: d[labelDari] } : {}) }));

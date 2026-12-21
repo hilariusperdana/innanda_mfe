@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { parseNumber } from "../src/shared/angka.ts";
-import { barisDiLuarDaftar, cariKode, isiDariData, isiDariMaster, kolomTampil, kunciOtomatis, petaIsiData, samakanKolom, susunPilihan } from "../src/shared/tabel.ts";
+import { barisDiLuarDaftar, cariKode, isiDariData, isiDariMaster, kolomTampil, kunciOtomatis, petaIsiData, samakanKolom, samakanWilayah, saringPilihan, susunPilihan } from "../src/shared/tabel.ts";
 import { bacaTabel, cocokkanPreset, computeRow, createEmptyRow, evalFormula, gabungPotongan, isiDariExcel, periksaTabel, potongIsi, totalGrup, variabelPotongan } from "../src/shared/tabel.ts";
 import { barisItem, isiXmlWord, nomorDokumen } from "../src/shared/isi-dokumen.ts";
 
@@ -176,4 +176,27 @@ test("dokumen: tanggal dari form (objek Date) ditulis dd-MM-yyyy, teks tanggal d
   assert.match(h.xml, /Tangerang, 09-12-2026/);
   assert.match(h.xml, /17-12-2026/);
   assert.deepEqual(h.kosong, []);
+});
+
+test("saringPilihan: gudang di provinsi project, cadangan semua gudang", () => {
+  const p = susunPilihan([
+    { nama_gudang: "Gudang BSD (HO)", gudang_id: "G1", provinsi: "Banten" },
+    { nama_gudang: "Gudang Tangerang Proyek", gudang_id: "G5", provinsi: "Banten" },
+    { nama_gudang: "Gudang Sidoarjo", gudang_id: "G2", provinsi: "Jawa Timur" },
+    { nama_gudang: "Gudang Malang", gudang_id: "G9", provinsi: "Jawa Timur", active: false },
+    { nama_gudang: "Gudang Bali", gudang_id: "G4", provinsi: "Bali" },
+  ], "nama_gudang");
+  const banten = saringPilihan(p, "provinsi", "Banten");
+  assert.deepEqual(banten.opsi.map((o) => o.nilai), ["Gudang BSD (HO)", "Gudang Tangerang Proyek"]);
+  assert.equal(banten.rekaman.size, 2);
+  assert.equal(cariKode("gudang sidoarjo", banten, "nama_gudang"), null, "gudang provinsi lain tidak bisa diketik");
+  assert.deepEqual(saringPilihan(p, "provinsi", "Prov. JAWA  TIMUR").opsi.map((o) => o.nilai), ["Gudang Sidoarjo"], "nonaktif tetap tersaring keluar");
+  assert.equal(saringPilihan(p, "provinsi", "DKI Jakarta"), p, "tanpa gudang aktif di provinsi: semua pilihan");
+  assert.equal(saringPilihan(p, "provinsi", ""), p);
+  assert.equal(saringPilihan(p, "provinsi", undefined), p);
+  assert.equal(saringPilihan(p, "", "Banten"), p);
+  assert.equal(saringPilihan(undefined, "provinsi", "Banten"), undefined);
+  assert.equal(samakanWilayah("Provinsi Jawa Timur"), "jawatimur");
+  const baris = [{ g1: "Gudang Sidoarjo" }, { g1: "Gudang BSD (HO)" }];
+  assert.deepEqual(barisDiLuarDaftar(baris, { key: "g1", label: "Gudang", type: "select", optionsMaster: "M:nama_gudang" }, banten, new Set()), [1], "pilihan di luar provinsi ditandai");
 });

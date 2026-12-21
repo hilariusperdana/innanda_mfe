@@ -11,6 +11,9 @@ export interface DynamicColumnDef {
   labelMaster?: string;
   /** Saat pilihan berubah, isi kunci baris lain dari rekaman master: { kunciBaris: "kolom_master" }. Kunci boleh bukan kolom (mis. `gid`). */
   isiMaster?: Record<string, string>;
+  /** Hanya tawarkan rekaman master yang kolom `kolom`-nya sama dengan nilai field atau variabel proses `dariField` (mis. gudang di provinsi project).
+   *  Bila nilainya kosong atau tidak ada rekaman aktif yang cocok, semua pilihan tetap tampil. */
+  saringMaster?: { kolom: string; dariField: string };
   formula?: string; // e.g. "sj - op", "qty * harga", "SUM_GROUP"
   statusField?: string; // field key to evaluate for status badge (0 => matchText, !=0 => mismatchText)
   matchText?: string;
