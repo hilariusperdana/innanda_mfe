@@ -45,6 +45,7 @@ export function Batang({ baris, kolomLabel, kolomNilai, desimal, klik, tip }) {
   const adaNegatif = data.some((d) => d.nilai < 0);
   if (adaNegatif) {
     const maksAbs = Math.max(...data.map((d) => Math.abs(d.nilai)), 0) || 1;
+    // Label, plot, dan angka satu kisi untuk semua baris, supaya garis nol sejajar.
     return (
       <div>
         <div className="dbx-batang dbx-batang-divergen">
@@ -64,8 +65,8 @@ export function Batang({ baris, kolomLabel, kolomNilai, desimal, klik, tip }) {
               </Tag>
             );
           })}
+          <div className="dbx-div-info" aria-hidden="true"><span /><span className="dbx-div-sumbu"><span>← Rugi</span><span>0</span><span>Laba →</span></span><span /></div>
         </div>
-        <div className="dbx-div-info"><span>← Rugi</span><span>Garis tengah = 0</span><span>Laba →</span></div>
       </div>
     );
   }

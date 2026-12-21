@@ -84,7 +84,12 @@ export const CSS = `
 .dbx-isi-div{position:absolute;top:2px;height:14px;min-width:2px}
 .dbx-isi-div.positif{left:50%;background:var(--s1);border-radius:0 4px 4px 0}
 .dbx-isi-div.negatif{right:50%;background:#dc2626;border-radius:4px 0 0 4px}
-.dbx-div-info{display:flex;justify-content:space-between;margin-top:2px;padding:0 6px;font-size:11.5px;color:var(--redup)}
+.dbx-batang-divergen{grid-template-columns:fit-content(40%) minmax(0,1fr) max-content}
+.dbx-batang-divergen .dbx-jalur-divergen{display:contents}
+.dbx-batang-divergen .dbx-angka{text-align:right}
+.dbx-div-info{display:grid;grid-column:1/-1;grid-template-columns:subgrid;margin-top:2px;padding:0 6px;font-size:11.5px;color:var(--redup)}
+.dbx-div-sumbu{display:grid;grid-template-columns:1fr auto 1fr;gap:6px}
+.dbx-div-sumbu>span:last-child{text-align:right}
 .dbx-tegak{position:relative;display:flex;gap:8px;height:204px;padding-left:56px}
 .dbx-kisi{position:absolute;left:0;right:0;border-top:1px solid var(--garis);font-size:12px;color:var(--redup);font-variant-numeric:tabular-nums}
 .dbx-kisi span{position:absolute;left:0;top:-9px;background:var(--kartu);padding-right:8px}
