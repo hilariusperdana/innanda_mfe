@@ -34,11 +34,11 @@ const dokumen = (judul, isi, catatan) =>
 
 const DOKUMEN = {
   PR: dokumen("Purchase Request", [
-    rincian([["Nomor PR", "${pr_id}"], ["Project ID", "${project_id}"], ["Vendor", "${vendor}"]]),
+    rincian([["Nomor PR", "${pr_id}"], ["Project terkait", "${daftarProjectTerkait}"], ["Vendor", "${vendor}"], ["Latar belakang", "${latarBelakangPR}"], ["Usia pemakaian", "${usiaPemakaian} ${satuanUsiaPemakaian}"], ["Place of delivery", "${placeOfDelivery}"], ["PIC penerima", "${namaPICPenerima} (${teleponPICPenerima})"], ["Deskripsi", "${deskripsiPR}"]]),
     item([["No", "${no}", 600], ["Designator", "${designator}", 2300], ["Uraian material", "${uraian}", 4060], ["Satuan", "${satuan}", 1100], ["Jumlah", "${qty}", 1300, "right"]]),
   ], "Purchase Request diterbitkan tanpa harga dan memerlukan persetujuan Direktur sebelum menjadi Purchase Order."),
   PO: dokumen("Purchase Order", [
-    rincian([["Nomor PO", "${po_id}"], ["Tanggal PO", "${tanggal_po}"], ["Referensi PR", "${pr_id}"], ["Vendor", "${vendor}"], ["Tanggal kirim", "${tanggal_kirim}"], ["Term of payment", "${term_of_payment}"], ["Mata uang", "${mata_uang}"]]),
+    rincian([["Nomor PO", "${po_id}"], ["Tanggal PO", "${tanggal_po}"], ["Referensi PR", "${pr_id}"], ["Vendor", "${vendor}"], ["Place of delivery", "${placeOfDelivery}"], ["PIC penerima", "${namaPICPenerima} (${teleponPICPenerima})"], ["Tanggal kirim", "${tanggal_kirim}"], ["Term of payment", "${term_of_payment}"], ["Mata uang", "${mata_uang}"]]),
     item([["No", "${no}", 560], ["Kode material", "${material_code}", 1800], ["Uraian", "${uraian}", 2900], ["Jumlah", "${qty}", 900, "right"], ["Satuan", "${satuan}", 900], ["Harga satuan", "${harga_satuan}", 1100, "right"], ["Subtotal", "${subtotal}", 1200, "right"]]),
     rincian([["Subtotal", "${subtotal_po}"], ["PPN", "${nilai_ppn}"], ["Grand total", "${grand_total_po}"], ["DP (${dp_persen}%)", "${nilai_dp}"]]),
   ]),
