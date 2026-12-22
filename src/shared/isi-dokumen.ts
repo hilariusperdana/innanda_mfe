@@ -20,6 +20,8 @@ const SUMBER: Record<string, string[]> = {
   ppn_persen: ["ppn_persen", "ppnPersen"],
   term_of_payment: ["term_of_payment", "termOfPayment"],
   tanggal_po: ["tanggal_po", "tanggalPO"],
+  // T-03V belum menyimpan tanggal PR; sampai ada, dipakai tanggal dokumen dibuat (dokumen.ts).
+  tanggal_pr: ["tanggal_pr", "tanggalPR", "tanggal_cetak"],
   tanggal_kirim: ["tanggal_kirim", "deliveryDate", "estimasiTanggalKirim"],
   subtotal_po: ["subtotal_po", "subtotal", "totalNilaiPO"],
   nilai_ppn: ["nilai_ppn", "nilaiPpn"],
@@ -49,7 +51,8 @@ const ITEM: Record<string, (b: Record<string, any>, i: number) => any> = {
   total_volume: (b) => jumlah(b),
   harga_satuan: (b) => b.unit_price ?? b.harga,
   subtotal: (b) => b.amount ?? b.subtotal,
-  keterangan: (b) => b.ket ?? b.keterangan,
+  // Tabel PR per vendor menyimpan project pemilik baris di kolom prj (T-03V).
+  keterangan: (b) => b.ket ?? b.keterangan ?? b.prj,
 };
 
 // Jumlah yang diminta Logistik; bila belum diisi, total volume dari BOQ.
@@ -100,6 +103,10 @@ export function isiXmlWord(asal: string, vars: Record<string, any>, items: Recor
       return aman(tulis(nama, v));
     });
 
+  const umum = (nama: string) => (SUMBER[nama] || [nama]).map((n) => vars[n]).find((v) => !kosong(v));
+  // Penanda di baris item yang bukan kolom tabel (mis. ${mata_uang} di harga PO) diambil dari data proses.
+  const dariBaris = (b: Record<string, any>, i: number, n: string) => (ITEM[n] ? ITEM[n](b, i) : !kosong(b[n]) ? b[n] : umum(n));
+
   // Ulangi baris tabel yang memuat penanda item.
   let barisKosong = "";
   xml = xml.replace(/<w:tr[ >](?:(?!<w:tr[ >]|<\/w:tr>)[\s\S])*<\/w:tr>/g, (tr) => {
@@ -107,10 +114,9 @@ export function isiXmlWord(asal: string, vars: Record<string, any>, items: Recor
     if (!nama.some((n) => ["uraian", "designator", "material_code"].includes(n))) return tr;
     const daftar = items.length ? items : [{}];
     barisKosong = tr.replace(PENANDA, "");
-    return daftar.map((b, i) => isi(tr, (n) => (ITEM[n] ? ITEM[n](b, i) : b[n]))).join("");
+    return daftar.map((b, i) => isi(tr, (n) => dariBaris(b, i, n))).join("");
   });
 
-  const umum = (nama: string) => (SUMBER[nama] || [nama]).map((n) => vars[n]).find((v) => !kosong(v));
   return { ...pasSatuHalaman(isi(xml, umum), barisKosong), kosong: [...hilang] };
 }
 
@@ -125,7 +131,7 @@ export function nomorDokumen(kode: string, vars: Record<string, any>): string {
 }
 
 const JUDUL: Record<string, string> = {
-  pr_id: "Nomor PR", po_id: "Nomor PO", no_invoice: "Nomor Invoice", project_id: "Project ID", provider: "Provider", vendor: "Vendor", vendor_id: "Vendor",
+  pr_id: "Nomor PR", tanggal_pr: "Tanggal PR", po_id: "Nomor PO", no_invoice: "Nomor Invoice", project_id: "Project ID", provider: "Provider", vendor: "Vendor", vendor_id: "Vendor",
   gudang_id: "Gudang tujuan", harga_satuan: "Harga satuan", subtotal: "Subtotal item", qty: "Jumlah item", total_volume: "Jumlah item", uraian: "Uraian item",
   sj_id: "Nomor surat jalan", proyekSJ: "Proyek", pekerjaanSJ: "Nama pekerjaan", lokasiSJ: "Lokasi", catatanCetakSJ: "Catatan", tanggalSJ: "Tanggal", namaPengambil: "Penerima",
   designator: "Designator item", material_code: "Kode material", nilai_jual: "Nilai jual", dpp: "DPP", ppn: "PPN", pph: "PPh", grand_total_po: "Grand total",

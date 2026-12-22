@@ -1,5 +1,5 @@
 // Menggambar dokumen Word (XML) di jendela cetak. Semua teks dimasukkan sebagai teks biasa, tidak pernah sebagai HTML.
-// Dokumen tanpa gambar (PR, PO, INVOICE) digambar polos. Dokumen yang memuat gambar digambar mengikuti Word: ukuran halaman,
+// Dokumen tanpa gambar digambar polos (semua template bawaan kini berlogo). Dokumen yang memuat gambar digambar mengikuti Word: ukuran halaman,
 // kop, garis, latar sel, dan watermark.
 import type PizZip from "pizzip";
 

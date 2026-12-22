@@ -128,9 +128,13 @@ Nama pemberi dan yang mengetahui di surat jalan tercetak di `templates/SURAT_JAL
 Penanda di template Word ditulis `${nama}` atau `{{nama}}`:
 
 - **Data umum:** nama variabel form, atau nama baku seperti `pr_id`, `po_id`, `no_invoice`, `project_id`, `vendor`, `tanggal_po`, `grand_total_po`, `nilai_jual`, `dpp`, `ppn`, `pph`. Padanan ke nama variabel form ada di `SUMBER` (`src/shared/isi-dokumen.ts`).
-- **Rincian item:** baris tabel Word yang memuat `${uraian}`, `${designator}`, atau `${material_code}` diulang untuk setiap baris tabel. Penanda lain di baris itu: `${no}`, `${satuan}`, `${qty}`, `${harga_satuan}`, `${subtotal}`, `${keterangan}`.
+- **Rincian item:** baris tabel Word yang memuat `${uraian}`, `${designator}`, atau `${material_code}` diulang untuk setiap baris tabel. Penanda lain di baris itu: `${no}`, `${satuan}`, `${qty}`, `${harga_satuan}`, `${subtotal}`, `${keterangan}`. Penanda lain di baris item yang bukan kolom tabel (mis. `${mata_uang}` di kolom harga PO) diambil dari data proses. `${keterangan}` memakai kolom `ket`, `keterangan`, atau project pemilik baris (`prj`, tabel PR T-03V).
 
-Data yang belum ada ditulis `-` dan disebutkan di form. Template PR dan PO masih sementara, menunggu format resmi (kop, logo, penomoran); SURAT_JALAN sudah mengikuti formulir kertas.
+Data yang belum ada ditulis `-` dan disebutkan di form. SURAT_JALAN mengikuti formulir kertas.
+
+**PR dan PO** (22 Des 2026) mengikuti format Innanda: Template Purchase Request (PR) dan contoh PO No.094. Keduanya dibuat dengan `_tools/template_pr_po.py` di vault Innanda, bukan `npm run template`.
+- **PR:** kop berlogo dengan PR Nomor, Tanggal PR, dan Deskripsi PR; di bawah header Vendor, Project Terkait, Place of Delivery, PIC Penerima (keputusan workshop 9 Des); tabel 13 baris (No, Kode Material / Item, Uraian, Satuan, Qty, Keterangan); Justifikasi (Latar Belakang, Life Expectation); kotak Requested By / Verified By / Approved By; Catatan. `${tanggal_pr}` memakai `tanggalPR` bila ada, bila tidak tanggal dokumen dibuat (`tanggal_cetak`).
+- **PO:** ikon logo dan alamat perusahaan; kotak VENDOR dan Place Of Delivery; Date, Currency, Delivery Date, PR Ref.; tabel 10 baris (Description Of Goods, Unit, Quantity, Unit Price, Amount); Term Of Payment, Down Payment, Remark; Subtotal, Discount, VAT, Freight Cost, Total; catatan untuk vendor; kotak Ordered / Prepared / Approved / Confirmed By. Discount dan Freight Cost tertulis 0 karena form PO belum punya isiannya.
 
 **INVOICE** (T-09 Proses Invoice, 19 Des 2026) mengikuti contoh tagihan Innanda ke Fiberstar: halaman 1 Surat Permohonan Pembayaran, halaman 2 Kwitansi, dengan nomor urut yang sama: permohonan `001/IIN-PP/…`, kwitansi `001/IIN-KWT/…`, invoice `001/IIN-INV/…` (`no_invoice`). Faktur pajak tetap dari Coretax. Penanda: `noSuratPermohonan`, `nomorKwitansi`, `penerimaTagihan`, `alamatPenerimaTagihan`, `namaProject`, `keteranganPekerjaanInvoice`, `po_id`, `wilayahProject`, `tagihanPokokTeks`, `tagihanPpnTeks`, `tagihanPphTeks`, `tarifPph` (2,65% atau 4%, dipilih Finance), `nilaiTagihanTeks`, `terbilangTagihan`, `tanggal_invoice`. Nilai dan terbilang disiapkan skrip T-09 saat Finance menyetujui. Template dibuat dengan `_tools/template_invoice.py` di vault Innanda, bukan `npm run template`.
 
@@ -200,7 +204,7 @@ src/
     tema.ts            warna, tombol, kotak pesan, kotak tabel bergulir
     useSesi.ts, useTinggi.ts   menunggu token; tinggi mengikuti isi
   pratinjau/         halaman contoh lokal
-templates/           template Word; dibuat ulang dengan `npm run template`
+templates/           template Word; dibuat dari _tools/ di vault Innanda (lihat bagian doc_generator)
 scripts/rilis.mjs    merapikan docs/ setelah build
 uji/                 uji logika; uji/acuan/ = hasil cetak PR, PO, INVOICE yang tidak boleh berubah
 docs/                hasil build, jangan diedit manual

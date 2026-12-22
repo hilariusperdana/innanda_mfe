@@ -49,7 +49,11 @@ export async function buatDokumen(
   opsi: { slug?: string; url?: string; buffer?: ArrayBuffer; namaTabel?: string } = {}
 ): Promise<Dokumen> {
   const buffer = opsi.buffer || (await unduhTemplate(await cariTemplate(kode, rawProps, opsi), kode));
-  const data = { ...vars, generated_doc_timestamp: new Date().toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" }) } as Record<string, any>;
+  const data = {
+    ...vars,
+    generated_doc_timestamp: new Date().toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" }),
+    tanggal_cetak: new Date().toLocaleDateString("id-ID", { day: "numeric", month: "long", year: "numeric" }),
+  } as Record<string, any>;
   const items = barisItem(data, opsi.namaTabel);
   const zip = new PizZip(buffer);
   const kosong = new Set<string>();

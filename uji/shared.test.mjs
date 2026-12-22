@@ -178,6 +178,15 @@ test("dokumen: tanggal dari form (objek Date) ditulis dd-MM-yyyy, teks tanggal d
   assert.deepEqual(h.kosong, []);
 });
 
+test("dokumen PR/PO: penanda umum di baris item, keterangan dari project baris, tanggal PR cadangan", () => {
+  const xml = "<w:p><w:t>${tanggal_pr}</w:t></w:p><w:tbl><w:tr ><w:tc>${uraian}</w:tc><w:tc>${mata_uang} ${harga_satuan}</w:tc><w:tc>${keterangan}</w:tc></w:tr></w:tbl>";
+  const vars = { mataUang: "USD", tanggal_cetak: "22 Desember 2026", dokumenBOQVendor: JSON.stringify({ r: [{ u: "Tiang", unit_price: 1500, prj: "PRJ-1" }, { u: "Kabel", unit_price: 20, ket: "Haspel 3", prj: "PRJ-2" }] }) };
+  const t = teks(isiXmlWord(xml, vars, barisItem(vars)).xml);
+  assert.match(t, /22 Desember 2026/);
+  assert.match(t, /\|Tiang\|USD 1\.500\|PRJ-1\|Kabel\|USD 20\|Haspel 3\|/);
+  assert.match(teks(isiXmlWord(xml, { ...vars, tanggalPR: "21-12-2026" }, barisItem(vars)).xml), /21-12-2026/);
+});
+
 test("saringPilihan: gudang di provinsi project, cadangan semua gudang", () => {
   const p = susunPilihan([
     { nama_gudang: "Gudang BSD (HO)", gudang_id: "G1", provinsi: "Banten" },
