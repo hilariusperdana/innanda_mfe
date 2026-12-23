@@ -3,6 +3,7 @@ import { buatKlienLaporan } from '../../shared/laporan';
 import { bacaConfig, bolehDipilih, isiTemplate, judulKolom, kosong } from './config';
 import { pasangTema } from '../../shared/tema';
 import { useTinggi } from '../../shared/useTinggi';
+import { useSesi } from '../../shared/useSesi';
 import { CSS } from './styles';
 
 pasangTema();
@@ -48,7 +49,8 @@ export default function PemilihData(semua) {
   const daftarRef = useRef(null);
   const akarRef = useTinggi();
 
-  const token = alurkerjaParams.token;
+  // Kolom yang baru tampil bisa lebih dulu ada daripada token dari App; tunggu tokennya supaya permintaan pertama tidak ditolak.
+  const { token, siap } = useSesi({ alurkerjaParams });
   const tenant = alurkerjaParams.activeTenant;
   const klien = useMemo(() => buatKlienLaporan({ alurkerjaParams: { token, activeTenant: tenant } }, cfg.raw), [token, tenant, cfg.raw]);
   const kunciFilter = JSON.stringify([cfg.tabel, cfg.questionId, cfg.dashboardId, cfg.parameter, cfg.filter, cfg.urut]);
@@ -58,6 +60,7 @@ export default function PemilihData(semua) {
       setStatus({ memuat: false, galat: 'Sumber data belum diisi di konfigurasi field (kunci "tabel" atau "question_id").' });
       return undefined;
     }
+    if (!siap) return undefined;
     let aktif = true;
     setStatus({ memuat: true, galat: null });
     // Sumber question: saringan filter dijalankan di sini; sumber tabel: diteruskan ke API.
@@ -69,7 +72,7 @@ export default function PemilihData(semua) {
       .then((r) => { if (aktif) { setBaris(r); setStatus({ memuat: false, galat: null }); } })
       .catch((e) => { if (aktif) setStatus({ memuat: false, galat: e.message || String(e) }); });
     return () => { aktif = false; };
-  }, [klien, kunciFilter, ulang]);
+  }, [klien, kunciFilter, ulang, siap]);
 
   // Field wajib: daftarkan aturan supaya form menolak dikirim selama belum ada pilihan.
   const wajibRef = useRef(wajib);

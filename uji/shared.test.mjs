@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { parseNumber } from "../src/shared/angka.ts";
 import { barisDiLuarDaftar, cariKode, isiDariData, isiDariMaster, kolomTampil, kunciOtomatis, petaIsiData, samakanKolom, samakanWilayah, saringPilihan, susunPilihan } from "../src/shared/tabel.ts";
 import { bacaTabel, cocokkanPreset, computeRow, createEmptyRow, evalFormula, gabungPotongan, isiDariExcel, periksaTabel, potongIsi, totalGrup, variabelPotongan } from "../src/shared/tabel.ts";
-import { barisItem, isiXmlWord, nomorDokumen } from "../src/shared/isi-dokumen.ts";
+import { barisItem, isiXmlWord, lengkapiPO, nomorDokumen } from "../src/shared/isi-dokumen.ts";
 
 test("parseNumber membaca penulisan angka Indonesia", () => {
   const kasus = { "1.250.000": 1250000, "12.500": 12500, "12.500,50": 12500.5, "1,250,000": 1250000, "1,250.75": 1250.75, "12,5": 12.5, "2.5": 2.5, "0.125": 0.125, "Rp 5.000,-": 5000, "Rp. 1.250.000": 1250000, "-Rp 2.000": -2000, "(1.250)": -1250, "-3,5": -3.5, "950": 950, "12 pcs": 12, "-": 0, "": 0, "abc": 0 };
@@ -208,4 +208,16 @@ test("saringPilihan: gudang di provinsi project, cadangan semua gudang", () => {
   assert.equal(samakanWilayah("Provinsi Jawa Timur"), "jawatimur");
   const baris = [{ g1: "Gudang Sidoarjo" }, { g1: "Gudang BSD (HO)" }];
   assert.deepEqual(barisDiLuarDaftar(baris, { key: "g1", label: "Gudang", type: "select", optionsMaster: "M:nama_gudang" }, banten, new Set()), [1], "pilihan di luar provinsi ditandai");
+});
+
+test("dokumen PO: PPN, DP, dan total dihitung dari isian form yang belum dikirim", () => {
+  const item = (permintaan, unit_price) => ({ u: "Kabel", permintaan, unit_price, amount: permintaan * unit_price });
+  const h = lengkapiPO({ ppnPersen: "11", persenDp: "30", totalNilaiPO: 1100000, nilaiPpn: 5, grandTotal: 7 }, [item(10, 10000), item(4, 250000)]);
+  assert.deepEqual([h.subtotal_po, h.nilai_ppn, h.grand_total_po, h.nilai_dp], [1100000, 121000, 1221000, 366300]);
+  const nol = lengkapiPO({ ppnPersen: "0", persenDp: 0 }, [item(1, 500)]);
+  assert.deepEqual([nol.nilai_ppn, nol.grand_total_po, nol.nilai_dp], [0, 500, 0]);
+  assert.equal(lengkapiPO({ ppnPersen: "11", totalNilaiPO: "2.000.000" }, []).grand_total_po, 2220000);
+  const asal = { grandTotal: "1250000" };
+  assert.equal(lengkapiPO(asal, [item(1, 500)]), asal);
+  assert.match(isiXmlWord("<w:p>${subtotal_po} ${nilai_ppn} ${grand_total_po}</w:p>", h, []).xml, /1\.100\.000 121\.000 1\.221\.000/);
 });

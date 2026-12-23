@@ -77,6 +77,21 @@ export function barisItem(vars: Record<string, any>, namaTabel?: string): Record
   return [];
 }
 
+/**
+ * PO dicetak saat formnya masih diisi, sedangkan PPN, DP, dan total baru dihitung proses setelah task dikirim.
+ * Hitung di sini dengan rumus yang sama (T-03V, Membuat PO) supaya dokumen tidak memuat total tanpa PPN.
+ */
+export function lengkapiPO(vars: Record<string, any>, items: Record<string, any>[]): Record<string, any> {
+  if (kosong(vars.ppnPersen)) return vars;
+  const dariTabel = items.reduce((t, b) => t + (parseNumber(b.unit_price) * parseNumber(b.permintaan) || parseNumber(b.amount)), 0);
+  const subtotal = dariTabel > 0 ? dariTabel : parseNumber(vars.totalNilaiPO);
+  if (!(subtotal > 0)) return vars;
+  const bulat = (n: number) => Math.round(n * 100) / 100;
+  const ppn = (subtotal * parseNumber(vars.ppnPersen)) / 100;
+  const total = subtotal + ppn;
+  return { ...vars, subtotal_po: bulat(subtotal), nilai_ppn: bulat(ppn), grand_total_po: bulat(total), nilai_dp: bulat((total * parseNumber(vars.persenDp)) / 100) };
+}
+
 export interface HasilIsi {
   xml: string;
   /** Penanda yang tidak punya data; di dokumen ditulis "-". */
