@@ -296,6 +296,11 @@ export default function DetailPrPoPage(rawProps?: any) {
                 <div style={{ fontSize: 11.5, color: WARNA.redup, marginTop: 2 }}>{labelField(preview.doc.field_name)} · {preview.doc.source_name || "-"}</div>
               </div>
               <div style={{ display: "flex", gap: 8, flexShrink: 0 }}>
+                {preview.url && (
+                  <a href={preview.url} target="_blank" rel="noopener noreferrer" style={{ ...tombol("lembut", "form"), textDecoration: "none", display: "inline-flex", alignItems: "center" }}>
+                    Buka di Tab Baru
+                  </a>
+                )}
                 <button type="button" onClick={() => unduh(preview.doc)} disabled={sibuk === String(preview.doc.attachment_id)} style={tombol("utama", "form")}>Download</button>
                 <button type="button" onClick={tutupPreview} style={tombol("biasa", "form")}>Tutup</button>
               </div>

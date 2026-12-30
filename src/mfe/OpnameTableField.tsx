@@ -149,6 +149,40 @@ function mapExcelRow(rowObj: Record<string, any>): CompactOpnameRow | null {
   };
 }
 
+interface KasbonHistoryRow {
+  tgl: string;
+  nominal: number;
+  status: string;
+  keterangan: string;
+  noRef?: string;
+}
+
+function parseKasbonRows(raw: any): KasbonHistoryRow[] {
+  if (!raw) return [];
+  let list: any[] = [];
+  if (Array.isArray(raw)) {
+    list = raw;
+  } else if (typeof raw === "string") {
+    const trimmed = raw.trim();
+    if (!trimmed) return [];
+    try {
+      const parsed = JSON.parse(trimmed);
+      if (Array.isArray(parsed)) list = parsed;
+    } catch {
+      return [];
+    }
+  }
+  return list
+    .filter((r) => r && typeof r === "object")
+    .map((r) => ({
+      noRef: String(r.noRef ?? r.nomor ?? r.kasbon_id ?? r.ref ?? "").trim(),
+      tgl: String(r.tgl ?? r.tanggal ?? r.tanggalCair ?? r.created_at ?? "-").trim() || "-",
+      nominal: parseNumber(r.nominal ?? r.jumlah ?? r.amount ?? r.nilai ?? 0),
+      status: String(r.status ?? r.statusKasbon ?? r.statusLPJ ?? "-").trim() || "-",
+      keterangan: String(r.keterangan ?? r.catatan ?? r.keperluan ?? r.uraian ?? "-").trim() || "-",
+    }));
+}
+
 export default function OpnameTableField(input: AlurkerjaMfeInputProps) {
   const form = input.props?.form ?? input.form;
   const item = input.props?.item ?? input.item;
@@ -176,6 +210,20 @@ export default function OpnameTableField(input: AlurkerjaMfeInputProps) {
   const [uploadInfo, setUploadInfo] = useState<{ type: "ok" | "galat"; text: string } | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const akarRef = useTinggi();
+
+  const kasbonFieldName = item?.additional_mfe_config?.kasbonFieldName || "riwayatKasbonMandor";
+  const showKasbonConfig = Boolean(item?.additional_mfe_config?.showKasbonHistory);
+  const kasbonRows = useMemo(() => {
+    const rawPrimary = readChunkedValue(kasbonFieldName, form, alurkerjaParams);
+    const parsedPrimary = parseKasbonRows(rawPrimary);
+    if (parsedPrimary.length > 0) return parsedPrimary;
+    const rawFallback = readChunkedValue("daftarKasbonMandor", form, alurkerjaParams);
+    return parseKasbonRows(rawFallback);
+  }, [kasbonFieldName, form, alurkerjaParams]);
+  const totalKasbon = useMemo(
+    () => kasbonRows.reduce((acc, r) => acc + (Number(r.nominal) || 0), 0),
+    [kasbonRows]
+  );
 
   const summary = useMemo(() => {
     let totalSJ = 0;
@@ -577,6 +625,82 @@ export default function OpnameTableField(input: AlurkerjaMfeInputProps) {
       )}
 
       {validationError && <div role="alert" style={{ ...kotakPesan("galat"), marginTop: 8 }}>{validationError}</div>}
+
+      {(kasbonRows.length > 0 || showKasbonConfig) && (
+        <div style={{ marginTop: 14, paddingTop: 12, borderTop: `1px solid ${WARNA.garis}` }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 8 }}>
+            <div>
+              <div style={{ fontSize: 13, fontWeight: 600 }}>Riwayat Kasbon Mandor</div>
+              <div style={{ fontSize: 11.5, color: WARNA.redup }}>
+                Ringkasan kasbon terkait proyek/mandor ini (read-only).
+              </div>
+            </div>
+            {kasbonRows.length > 0 && (
+              <span style={lencana("info")}>
+                {kasbonRows.length} transaksi · Rp {totalKasbon.toLocaleString("id-ID")}
+              </span>
+            )}
+          </div>
+          <div className="inn-gulir">
+            <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 640 }}>
+              <thead>
+                <tr>
+                  <th style={{ ...thStyle, width: 36, textAlign: "center" }}>No</th>
+                  <th style={{ ...thStyle, width: 120 }}>No. Ref</th>
+                  <th style={{ ...thStyle, width: 110 }}>Tanggal</th>
+                  <th style={{ ...thStyle, width: 130, textAlign: "right" }}>Nominal (Rp)</th>
+                  <th style={{ ...thStyle, width: 120, textAlign: "center" }}>Status</th>
+                  <th style={{ ...thStyle, minWidth: 180 }}>Keterangan</th>
+                </tr>
+              </thead>
+              <tbody>
+                {kasbonRows.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} style={{ ...tdStyle, textAlign: "center", color: WARNA.redup, padding: 12 }}>
+                      Belum ada riwayat kasbon mandor tercatat.
+                    </td>
+                  </tr>
+                ) : (
+                  kasbonRows.map((k, idx) => {
+                    const stLow = k.status.toLowerCase();
+                    const tone =
+                      stLow.includes("lunas") || stLow.includes("selesai") || stLow.includes("setuju")
+                        ? "ok"
+                        : stLow.includes("tolak") || stLow.includes("overdue") || stLow.includes("terlambat")
+                        ? "galat"
+                        : "peringatan";
+                    return (
+                      <tr key={idx}>
+                        <td style={{ ...tdStyle, textAlign: "center", color: WARNA.redup }}>{idx + 1}</td>
+                        <td style={tdStyle}>{k.noRef || "-"}</td>
+                        <td style={tdStyle}>{k.tgl}</td>
+                        <td style={{ ...tdStyle, textAlign: "right", fontVariantNumeric: "tabular-nums" }}>
+                          {k.nominal.toLocaleString("id-ID")}
+                        </td>
+                        <td style={{ ...tdStyle, textAlign: "center" }}>
+                          <span style={lencana(tone)}>{k.status}</span>
+                        </td>
+                        <td style={tdStyle}>{k.keterangan}</td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+              {kasbonRows.length > 0 && (
+                <tfoot>
+                  <tr style={{ background: WARNA.halus }}>
+                    <td colSpan={3} style={kakiStyle}>Total Kasbon ({kasbonRows.length} transaksi)</td>
+                    <td style={{ ...totalStyle, borderTop: `2px solid ${WARNA.garis}` }}>
+                      Rp {totalKasbon.toLocaleString("id-ID")}
+                    </td>
+                    <td colSpan={2} style={kakiStyle} />
+                  </tr>
+                </tfoot>
+              )}
+            </table>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
