@@ -226,79 +226,290 @@ function ensureOrgStyle() {
   if (el.textContent !== CSS_ORG_TREE) el.textContent = CSS_ORG_TREE;
 }
 
-function OrgNodeBranch({ node }: { node: TreeNode }) {
+const CARD_W = 180;
+const CARD_H = 104;
+const H_GAP = 22;
+const V_GAP = 54;
+const ROW_STEP = CARD_H + V_GAP;
+const LABEL_COL_W = 92;
+const PAD_X = 24;
+const PAD_Y = 20;
+
+interface LaidOutNode {
+  node: TreeNode;
+  x: number; // left coordinate
+  y: number; // top coordinate
+  rowIdx: number;
+  cx: number; // horizontal center
+}
+
+interface LaidOutEdge {
+  fromX: number;
+  fromY: number;
+  toX: number;
+  toY: number;
+  busY: number;
+}
+
+function computeLevelAlignedLayout(roots: TreeNode[]): {
+  nodes: LaidOutNode[];
+  edges: LaidOutEdge[];
+  width: number;
+  height: number;
+  activeLevels: Array<{ rowIdx: number; label: string; y: number }>;
+} {
+  // Determine which distinct level ranks exist so there are no huge empty gaps
+  const allRows: TreeNode[] = [];
+  const collect = (n: TreeNode) => {
+    allRows.push(n);
+    n.children.forEach(collect);
+  };
+  roots.forEach(collect);
+
+  const presentRanks = Array.from(new Set(allRows.map((n) => levelRank(n.level)))).sort((a, b) => a - b);
+  const rankToRow = new Map<number, number>();
+  presentRanks.forEach((rk, i) => rankToRow.set(rk, i));
+
+  // Subtree leaf-slot X assignment (tidy bottom-up centering)
+  let nextLeafX = LABEL_COL_W + PAD_X;
+  const cxByKey = new Map<string, number>();
+
+  const assignX = (n: TreeNode): number => {
+    if (n.children.length === 0) {
+      const cx = nextLeafX + CARD_W / 2;
+      nextLeafX += CARD_W + H_GAP;
+      cxByKey.set(n.tempKey, cx);
+      return cx;
+    }
+    const childCenters = n.children.map(assignX);
+    const cx = (childCenters[0] + childCenters[childCenters.length - 1]) / 2;
+    cxByKey.set(n.tempKey, cx);
+    return cx;
+  };
+  roots.forEach((r, idx) => {
+    if (idx > 0) nextLeafX += H_GAP;
+    assignX(r);
+  });
+
+  const nodes: LaidOutNode[] = [];
+  const edges: LaidOutEdge[] = [];
+  const nodeByKey = new Map<string, LaidOutNode>();
+
+  const place = (n: TreeNode, parent: LaidOutNode | null) => {
+    const rawRow = rankToRow.get(levelRank(n.level)) ?? 0;
+    // Always keep child strictly below parent if someone picks a wrong level
+    const rowIdx = parent ? Math.max(rawRow, parent.rowIdx + 1) : rawRow;
+    const cx = cxByKey.get(n.tempKey) ?? LABEL_COL_W + PAD_X + CARD_W / 2;
+    const placed: LaidOutNode = {
+      node: n,
+      x: cx - CARD_W / 2,
+      y: PAD_Y + rowIdx * ROW_STEP,
+      rowIdx,
+      cx,
+    };
+    nodes.push(placed);
+    nodeByKey.set(n.tempKey, placed);
+    if (parent) {
+      // Place horizontal bus just above the child's own row so skipped-level lines drop cleanly straight down
+      const busY = placed.y - V_GAP / 2;
+      edges.push({
+        fromX: parent.cx,
+        fromY: parent.y + CARD_H,
+        toX: placed.cx,
+        toY: placed.y,
+        busY,
+      });
+    }
+    n.children.forEach((c) => place(c, placed));
+  };
+  roots.forEach((r) => place(r, null));
+
+  const maxRow = nodes.reduce((m, n) => Math.max(m, n.rowIdx), 0);
+  const maxX = nodes.reduce((m, n) => Math.max(m, n.x + CARD_W), LABEL_COL_W + PAD_X + CARD_W);
+
+  const activeLevels: Array<{ rowIdx: number; label: string; y: number }> = [];
+  for (let r = 0; r <= maxRow; r++) {
+    const sampleRank = presentRanks[r];
+    const lvObj = LEVELS.find((l) => l.rank === sampleRank);
+    activeLevels.push({
+      rowIdx: r,
+      label: lvObj ? lvObj.label.toUpperCase() : `LEVEL ${r + 1}`,
+      y: PAD_Y + r * ROW_STEP,
+    });
+  }
+
+  return {
+    nodes,
+    edges,
+    width: maxX + PAD_X,
+    height: PAD_Y * 2 + (maxRow + 1) * CARD_H + maxRow * V_GAP,
+    activeLevels,
+  };
+}
+
+function OrgDiagramCanvas({ forest, zoom }: { forest: TreeNode[]; zoom: number }) {
+  const layout = useMemo(() => computeLevelAlignedLayout(forest), [forest]);
+
   return (
-    <li>
+    <div
+      style={{
+        width: layout.width * zoom,
+        height: layout.height * zoom,
+        margin: "0 auto",
+        position: "relative",
+      }}
+    >
       <div
         style={{
-          minWidth: 168,
-          maxWidth: 210,
-          padding: "11px 14px",
-          borderRadius: 12,
-          background: WARNA.kartu,
-          border: `1.5px solid #60a5fa`,
-          boxShadow: "0 2px 8px rgba(34, 106, 190, 0.08)",
-          textAlign: "center",
-          boxSizing: "border-box",
+          position: "relative",
+          width: layout.width,
+          height: layout.height,
+          transform: `scale(${zoom})`,
+          transformOrigin: "top left",
         }}
       >
-        <div
-          style={{
-            fontSize: 13.5,
-            fontWeight: 700,
-            color: WARNA.utama,
-            lineHeight: 1.25,
-            wordBreak: "break-word",
-          }}
-        >
-          {node.name.trim() || "(Belum diisi)"}
-        </div>
-        <div
-          style={{
-            fontSize: 10.5,
-            fontWeight: 600,
-            letterSpacing: "0.04em",
-            textTransform: "uppercase",
-            color: WARNA.redup,
-            marginTop: 4,
-          }}
-        >
-          {node.level || "-"}
-        </div>
-        {node.department && (
-          <div style={{ marginTop: 7 }}>
-            <span
+        {/* Subtle horizontal level bands & labels */}
+        {layout.activeLevels.map((lv) => (
+          <div
+            key={lv.rowIdx}
+            style={{
+              position: "absolute",
+              left: 0,
+              top: lv.y,
+              width: layout.width,
+              height: CARD_H,
+              display: "flex",
+              alignItems: "center",
+              pointerEvents: "none",
+              borderBottom: `1px dashed ${WARNA.garis}`,
+            }}
+          >
+            <div
               style={{
-                display: "inline-block",
-                padding: "2px 10px",
-                borderRadius: 6,
-                fontSize: 10.5,
+                width: LABEL_COL_W - 8,
+                fontSize: 10,
                 fontWeight: 700,
-                textTransform: "uppercase",
-                letterSpacing: "0.03em",
-                background: "#3b82f6",
-                color: "#fff",
+                letterSpacing: "0.06em",
+                color: WARNA.redup,
+                textAlign: "right",
+                paddingRight: 10,
+                boxSizing: "border-box",
               }}
             >
-              {node.department}
-            </span>
+              {lv.label}
+            </div>
           </div>
-        )}
-        {node.description ? (
-          <div style={{ fontSize: 10.5, color: WARNA.redup, marginTop: 6, lineHeight: 1.3 }}>
-            {node.description}
-          </div>
-        ) : null}
-      </div>
+        ))}
 
-      {node.children.length > 0 && (
-        <ul>
-          {node.children.map((child) => (
-            <OrgNodeBranch key={child.tempKey} node={child} />
-          ))}
-        </ul>
-      )}
-    </li>
+        {/* Orthogonal SVG connectors */}
+        <svg
+          width={layout.width}
+          height={layout.height}
+          style={{ position: "absolute", left: 0, top: 0, pointerEvents: "none", overflow: "visible" }}
+        >
+          {layout.edges.map((e, i) => {
+            const d = `M ${e.fromX} ${e.fromY} L ${e.fromX} ${e.busY} L ${e.toX} ${e.busY} L ${e.toX} ${e.toY}`;
+            return (
+              <path
+                key={i}
+                d={d}
+                fill="none"
+                stroke="#94a3b8"
+                strokeWidth={1.5}
+                strokeLinejoin="round"
+                strokeLinecap="round"
+              />
+            );
+          })}
+        </svg>
+
+        {/* Positioned node cards aligned by level row */}
+        {layout.nodes.map(({ node, x, y }) => (
+          <div
+            key={node.tempKey}
+            style={{
+              position: "absolute",
+              left: x,
+              top: y,
+              width: CARD_W,
+              height: CARD_H,
+              padding: "10px 12px",
+              borderRadius: 12,
+              background: WARNA.kartu,
+              border: "1.5px solid #60a5fa",
+              boxShadow: "0 2px 8px rgba(34, 106, 190, 0.08)",
+              textAlign: "center",
+              boxSizing: "border-box",
+              display: "flex",
+              flexDirection: "column",
+              justifyContent: "center",
+              alignItems: "center",
+              overflow: "hidden",
+            }}
+          >
+            <div
+              style={{
+                fontSize: 13,
+                fontWeight: 700,
+                color: WARNA.utama,
+                lineHeight: 1.2,
+                wordBreak: "break-word",
+                maxWidth: "100%",
+              }}
+            >
+              {node.name.trim() || "(Belum diisi)"}
+            </div>
+            <div
+              style={{
+                fontSize: 10,
+                fontWeight: 600,
+                letterSpacing: "0.04em",
+                textTransform: "uppercase",
+                color: WARNA.redup,
+                marginTop: 3,
+              }}
+            >
+              {node.level || "-"}
+            </div>
+            {node.department && (
+              <div style={{ marginTop: 6 }}>
+                <span
+                  style={{
+                    display: "inline-block",
+                    padding: "2px 9px",
+                    borderRadius: 6,
+                    fontSize: 10,
+                    fontWeight: 700,
+                    textTransform: "uppercase",
+                    letterSpacing: "0.03em",
+                    background: "#3b82f6",
+                    color: "#fff",
+                  }}
+                >
+                  {node.department}
+                </span>
+              </div>
+            )}
+            {node.description ? (
+              <div
+                style={{
+                  fontSize: 10,
+                  color: WARNA.redup,
+                  marginTop: 5,
+                  lineHeight: 1.2,
+                  whiteSpace: "nowrap",
+                  overflow: "hidden",
+                  textOverflow: "ellipsis",
+                  maxWidth: "100%",
+                }}
+              >
+                {node.description}
+              </div>
+            ) : null}
+          </div>
+        ))}
+      </div>
+    </div>
   );
 }
 
@@ -675,20 +886,7 @@ export default function OrgChartPage() {
               Belum ada data jabatan. Klik <strong>+ Tambah Jabatan</strong> di atas untuk mulai menggambar bagan.
             </div>
           ) : (
-            <div
-              style={{
-                transform: `scale(${zoom})`,
-                transformOrigin: "top center",
-                width: "fit-content",
-                minWidth: "100%",
-              }}
-            >
-              <ul className="inn-org-tree">
-                {forest.map((root) => (
-                  <OrgNodeBranch key={root.tempKey} node={root} />
-                ))}
-              </ul>
-            </div>
+            <OrgDiagramCanvas forest={forest} zoom={zoom} />
           )}
         </div>
       </div>
