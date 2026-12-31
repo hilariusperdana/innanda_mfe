@@ -92,6 +92,16 @@ export function lengkapiPO(vars: Record<string, any>, items: Record<string, any>
   return { ...vars, subtotal_po: bulat(subtotal), nilai_ppn: bulat(ppn), grand_total_po: bulat(total), nilai_dp: bulat((total * parseNumber(vars.persenDp)) / 100) };
 }
 
+/** Telkom meminta halaman Invoice di samping surat permohonan dan kwitansi, jadi memakai template sendiri. */
+export const kodeTemplate = (kode: string, vars: Record<string, any>): string =>
+  kode === "INVOICE" && /^\s*telkom/i.test(String(vars.provider ?? vars.provider_id ?? "")) ? "INVOICE_TELKOM" : kode;
+
+/** Total halaman Invoice Telkom: nilai BAST + PPN, tanpa potongan PPh (contoh SP 4400032818 dan 4400048715). */
+export function lengkapiInvoice(vars: Record<string, any>): Record<string, any> {
+  if (kosong(vars.tagihanPokokTeks)) return vars;
+  return { ...vars, totalDenganPpnTeks: tulis("subtotal", parseNumber(vars.tagihanPokokTeks) + parseNumber(vars.tagihanPpnTeks)) };
+}
+
 export interface HasilIsi {
   xml: string;
   /** Penanda yang tidak punya data; di dokumen ditulis "-". */
@@ -126,6 +136,12 @@ export function isiXmlWord(asal: string, vars: Record<string, any>, items: Recor
   let barisKosong = "";
   xml = xml.replace(/<w:tr[ >](?:(?!<w:tr[ >]|<\/w:tr>)[\s\S])*<\/w:tr>/g, (tr) => {
     const nama = [...tr.matchAll(PENANDA)].map((m) => m[1] || m[2]);
+    // ${tabel.kolom}: baris diulang per baris tabel itu (mis. tabelAmandemenKHS), dan dihapus bila tabelnya kosong.
+    const tabel = nama.find((n) => n.includes("."))?.split(".")[0];
+    if (tabel) {
+      const baris = (bacaTabel(gabungPotongan(vars, tabel))?.r || []).filter((b) => Object.entries(b).some(([k, v]) => !k.startsWith("_") && !kosong(v)));
+      return baris.map((b, i) => isi(tr, (n) => (n === `${tabel}.no` ? i + 1 : n.startsWith(`${tabel}.`) ? b[n.slice(tabel.length + 1)] : umum(n)))).join("");
+    }
     if (!nama.some((n) => ["uraian", "designator", "material_code"].includes(n))) return tr;
     const daftar = items.length ? items : [{}];
     barisKosong = tr.replace(PENANDA, "");
@@ -149,6 +165,8 @@ const JUDUL: Record<string, string> = {
   pr_id: "Nomor PR", tanggal_pr: "Tanggal PR", po_id: "Nomor PO", no_invoice: "Nomor Invoice", project_id: "Project ID", provider: "Provider", vendor: "Vendor", vendor_id: "Vendor",
   gudang_id: "Gudang tujuan", harga_satuan: "Harga satuan", subtotal: "Subtotal item", qty: "Jumlah item", total_volume: "Jumlah item", uraian: "Uraian item",
   sj_id: "Nomor surat jalan", proyekSJ: "Proyek", pekerjaanSJ: "Nama pekerjaan", lokasiSJ: "Lokasi", catatanCetakSJ: "Catatan", tanggalSJ: "Tanggal", namaPengambil: "Penerima",
+  nomorKHS: "Nomor KHS", "tabelAmandemenKHS.tanggal": "Tanggal amandemen KHS", nomorSPK: "Nomor Surat Pesanan", tanggalSP: "Tanggal Surat Pesanan", nomorAmandemenSP: "Nomor amandemen SP",
+  tanggalAmandemenSP: "Tanggal amandemen SP", nomorBAST: "Nomor BAST", tanggalBAST: "Tanggal BAST", alamatPenerimaTagihan: "Alamat penerima tagihan",
   designator: "Designator item", material_code: "Kode material", nilai_jual: "Nilai jual", dpp: "DPP", ppn: "PPN", pph: "PPh", grand_total_po: "Grand total",
 };
 export const judulPenanda = (n: string): string => JUDUL[n] || n.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());

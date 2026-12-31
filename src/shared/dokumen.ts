@@ -1,7 +1,7 @@
 // Mengambil template Word, mengisinya, lalu mengunduhnya. Tampilan cetaknya di cetak.ts.
 import PizZip from "pizzip";
 import { bahanCetak, type BahanCetak } from "./cetak";
-import { barisItem, isiXmlWord, lengkapiPO, nomorDokumen } from "./isi-dokumen";
+import { barisItem, isiXmlWord, kodeTemplate, lengkapiInvoice, lengkapiPO, nomorDokumen } from "./isi-dokumen";
 import { bacaMaster, slugTemplate } from "./masterdata";
 import { denganVersi } from "./versi";
 
@@ -48,8 +48,10 @@ export async function buatDokumen(
   rawProps: any,
   opsi: { slug?: string; url?: string; buffer?: ArrayBuffer; namaTabel?: string } = {}
 ): Promise<Dokumen> {
-  const buffer = opsi.buffer || (await unduhTemplate(await cariTemplate(kode, rawProps, opsi), kode));
-  const lengkap = kode === "PO" ? lengkapiPO(vars, barisItem(vars, opsi.namaTabel)) : vars;
+  const kodeT = kodeTemplate(kode, vars);
+  // Alamat di konfigurasi field menunjuk template umum, jadi tidak dipakai untuk template khusus provider.
+  const buffer = opsi.buffer || (await unduhTemplate(await cariTemplate(kodeT, rawProps, kodeT === kode ? opsi : { slug: opsi.slug }), kodeT));
+  const lengkap = kode === "PO" ? lengkapiPO(vars, barisItem(vars, opsi.namaTabel)) : kode === "INVOICE" ? lengkapiInvoice(vars) : vars;
   const data = {
     ...lengkap,
     generated_doc_timestamp: new Date().toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" }),

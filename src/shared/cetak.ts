@@ -46,8 +46,9 @@ export function cetakDokumen(xml: string, judul: string, bahan: BahanCetak = {})
   Promise.all(termuat).then(() => setTimeout(() => win.print(), 250));
 }
 
-function tambahGaya(doc: Document, css: string): void {
+function tambahGaya(doc: Document, css: string, id = ""): void {
   const gaya = doc.createElement("style");
+  if (id) gaya.id = id;
   gaya.textContent = css;
   doc.head.appendChild(gaya);
 }
@@ -305,4 +306,13 @@ function gambarSetia(doc: Document, badan: Element | undefined, { gambar = {}, g
     }
   };
   if (badan) isi(badan, doc.body);
+
+  // Di layar tidak ada pemisah halaman. Tanpa jarak ini, gambar mengambang di bawah halaman (alamat kop) menimpa halaman berikutnya.
+  const px = (twip: number) => twip / 15;
+  for (const p of doc.querySelectorAll<HTMLElement>("p")) {
+    if (p.style.breakBefore !== "page" || !p.offsetTop) continue;
+    p.classList.add("halaman-baru");
+    p.style.setProperty("--layar", `${Math.ceil(p.offsetTop / px(tinggi)) * px(tinggi) + px(atas) - p.offsetTop}px`);
+    if (!doc.getElementById("jarak-layar")) tambahGaya(doc, "@media screen{.halaman-baru{margin-top:var(--layar)!important}}", "jarak-layar");
+  }
 }
