@@ -13,18 +13,23 @@ export default function Tabel({ judul, kolom, baris, awal = 10, onProjectClick, 
   const [cari, setCari] = useState('');
   const [jumlah, setJumlah] = useState(awal);
   const [halaman, setHalaman] = useState(1);
-  const [urut, setUrut] = useState({ kolom: null, arah: 1 });
+  // Multi-column sort: klik biasa = urut 1 kolom; Shift+Klik = tambah/ubah urutan kolom berikutnya (mis. Status lalu Jatuh Tempo).
+  const [urut, setUrut] = useState([]);
 
   const angka = useMemo(() => new Set(kolom.filter((k) => kolomAngka(baris, k))), [kolom, baris]);
   const hasil = useMemo(() => {
     const q = cari.trim().toLowerCase();
     let b = q ? baris.filter((r) => kolom.some((k) => String(r[k] ?? '').toLowerCase().includes(q))) : baris;
-    if (urut.kolom) {
+    if (urut.length > 0) {
       b = [...b].sort((x, y) => {
-        const a = kunciUrut(x[urut.kolom]), c = kunciUrut(y[urut.kolom]);
-        if (a === null || c === null) return a === c ? 0 : a === null ? 1 : -1; // yang kosong selalu di bawah
-        if (typeof a === typeof c) return (a < c ? -1 : a > c ? 1 : 0) * urut.arah;
-        return (typeof a === 'number' ? -1 : 1) * urut.arah;
+        for (const u of urut) {
+          const a = kunciUrut(x[u.kolom]), c = kunciUrut(y[u.kolom]);
+          if (a === c) continue;
+          if (a === null || c === null) return a === null ? 1 : -1; // yang kosong selalu di bawah
+          if (typeof a === typeof c) return (a < c ? -1 : 1) * u.arah;
+          return (typeof a === 'number' ? -1 : 1) * u.arah;
+        }
+        return 0;
       });
     }
     return b;
@@ -37,23 +42,44 @@ export default function Tabel({ judul, kolom, baris, awal = 10, onProjectClick, 
   const tampil = hasil.slice(mulai, mulai + perHalaman);
   useEffect(() => setHalaman(1), [cari, jumlah, urut]);
 
-  const gantiUrut = (k) => setUrut((u) => (u.kolom !== k ? { kolom: k, arah: 1 } : u.arah === 1 ? { kolom: k, arah: -1 } : { kolom: null, arah: 1 }));
+  const gantiUrut = (k, multi) => setUrut((prev) => {
+    const idx = prev.findIndex((u) => u.kolom === k);
+    if (!multi) {
+      if (idx === -1 || prev.length > 1) return [{ kolom: k, arah: 1 }];
+      return prev[0].arah === 1 ? [{ kolom: k, arah: -1 }] : [];
+    }
+    if (idx === -1) return [...prev, { kolom: k, arah: 1 }];
+    if (prev[idx].arah === 1) return prev.map((u, i) => (i === idx ? { ...u, arah: -1 } : u));
+    return prev.filter((_, i) => i !== idx);
+  });
 
   return (
     <div>
       <div className="dbx-alat-tabel">
         <input className="dbx-kolom dbx-cari" type="search" placeholder="Cari di tabel ini" aria-label={`Cari di ${judul}`} value={cari} onChange={(e) => setCari(e.target.value)} />
+        {urut.length > 0 && (
+          <button type="button" className="dbx-tombol" onClick={() => setUrut([])} title="Shift+Klik header kolom untuk multi-sort">
+            Reset urut ({urut.length})
+          </button>
+        )}
         <button type="button" className="dbx-tombol" onClick={() => unduhCsv(judul, kolom, hasil)}>Unduh CSV</button>
       </div>
       <div className="dbx-gulir" tabIndex={0} role="region" aria-label={`Tabel ${judul}`}>
         <table>
           <thead>
             <tr>
-              {kolom.map((k) => (
-                <th key={k} className={angka.has(k) ? 'kanan' : undefined} aria-sort={urut.kolom === k ? (urut.arah === 1 ? 'ascending' : 'descending') : 'none'}>
-                  <button type="button" onClick={() => gantiUrut(k)}>{k.trim()}{urut.kolom === k && <span aria-hidden="true">{urut.arah === 1 ? '↑' : '↓'}</span>}</button>
-                </th>
-              ))}
+              {kolom.map((k) => {
+                const idx = urut.findIndex((u) => u.kolom === k);
+                const info = idx >= 0 ? urut[idx] : null;
+                return (
+                  <th key={k} className={angka.has(k) ? 'kanan' : undefined} aria-sort={info ? (info.arah === 1 ? 'ascending' : 'descending') : 'none'}>
+                    <button type="button" title="Klik untuk urutkan · Shift+Klik untuk tambah urutan kolom" onClick={(e) => gantiUrut(k, e.shiftKey)}>
+                      {k.trim()}
+                      {info && <span aria-hidden="true">{info.arah === 1 ? '↑' : '↓'}{urut.length > 1 ? idx + 1 : ''}</span>}
+                    </button>
+                  </th>
+                );
+              })}
             </tr>
           </thead>
           <tbody>
