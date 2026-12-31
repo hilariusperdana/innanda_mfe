@@ -1,5 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { HURUF, kotakPesan, pasangTema, tombol, WARNA } from "../shared/tema";
+import { bacaMaster, type BarisMaster } from "../shared/masterdata";
+import { HURUF, kotakPesan, lencana, pasangTema, tombol, WARNA } from "../shared/tema";
+
+const DEFAULT_MASTER_SLUG = "Master-Struktur-Organisasi-QVKz2";
 
 export interface OrgRow {
   tempKey: string;
@@ -513,15 +516,70 @@ function OrgDiagramCanvas({ forest, zoom }: { forest: TreeNode[]; zoom: number }
   );
 }
 
-export default function OrgChartPage() {
+function mapMasterToRows(records: BarisMaster[]): OrgRow[] {
+  const mapped = records
+    .map(({ id, data }) => {
+      const code = String(data.kode_jabatan || data.kode || id || newTempKey()).trim();
+      const parentCode = String(data.atasan_langsung || "").trim();
+      return {
+        tempKey: code,
+        id: id != null ? Number(id) : undefined,
+        name: String(data.nama_jabatan || data.name || "").trim(),
+        department: String(data.departemen || data.department || "Operation").trim(),
+        level: String(data.level || "Staff").trim(),
+        description: String(data.keterangan || data.description || "").trim(),
+        parentTempKey: parentCode ? parentCode : null,
+      };
+    })
+    .filter((r) => r.name);
+  const validKeys = new Set(mapped.map((r) => r.tempKey));
+  return mapped.map((r) => ({
+    ...r,
+    parentTempKey: r.parentTempKey && validKeys.has(r.parentTempKey) ? r.parentTempKey : null,
+  }));
+}
+
+export default function OrgChartPage(rawProps: any) {
   const [rows, setRows] = useState<OrgRow[]>(loadSavedRows);
   const [zoom, setZoom] = useState<number>(1);
   const [info, setInfo] = useState<{ type: "ok" | "info" | "galat"; text: string } | null>(null);
+  const [sumber, setSumber] = useState<"master" | "lokal">("lokal");
+  const [loadingMaster, setLoadingMaster] = useState<boolean>(false);
   const importRef = useRef<HTMLInputElement | null>(null);
+
+  const masterSlug =
+    rawProps?.item?.additional_mfe_config?.masterSlug ||
+    rawProps?.props?.item?.additional_mfe_config?.masterSlug ||
+    DEFAULT_MASTER_SLUG;
+
+  const muatMaster = async (segarkan = false) => {
+    setLoadingMaster(true);
+    try {
+      const records = await bacaMaster(masterSlug, rawProps, segarkan);
+      const parsed = mapMasterToRows(records);
+      if (parsed.length > 0) {
+        setRows(parsed);
+        setSumber("master");
+        if (segarkan) {
+          setInfo({ type: "ok", text: `Berhasil memuat ${parsed.length} jabatan dari Master Data (${masterSlug}).` });
+        }
+      } else if (segarkan) {
+        setInfo({ type: "info", text: `Tabel Master Data "${masterSlug}" masih kosong.` });
+      }
+    } catch (err: any) {
+      setSumber("lokal");
+      if (segarkan) {
+        setInfo({ type: "galat", text: err?.message || "Gagal membaca Master Data. Menampilkan draft lokal." });
+      }
+    } finally {
+      setLoadingMaster(false);
+    }
+  };
 
   useEffect(() => {
     pasangTema();
     ensureOrgStyle();
+    void muatMaster(false);
   }, []);
 
   useEffect(() => {
@@ -667,15 +725,23 @@ export default function OrgChartPage() {
         }}
       >
         <div>
-          <h1 style={{ margin: 0, fontSize: 19, fontWeight: 700, color: WARNA.teks }}>
-            Struktur Organisasi
-          </h1>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+            <h1 style={{ margin: 0, fontSize: 19, fontWeight: 700, color: WARNA.teks }}>
+              Struktur Organisasi
+            </h1>
+            <span style={lencana(sumber === "master" ? "ok" : "info")}>
+              {sumber === "master" ? `Master Data · ${rows.length}` : "Draft Lokal"}
+            </span>
+          </div>
           <div style={{ fontSize: 12.5, color: WARNA.redup, marginTop: 3 }}>
-            Atur jabatan, departemen, level, dan atasan langsung. Bagan di bawah diperbarui otomatis secara real-time.
+            Atur jabatan, departemen, level, dan atasan langsung. Otomatis memuat dari Master Data <code>{masterSlug}</code>.
           </div>
         </div>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
           <input ref={importRef} type="file" accept=".json" onChange={handleImportJson} style={{ display: "none" }} />
+          <button type="button" disabled={loadingMaster} onClick={() => void muatMaster(true)} style={tombol("biasa", "halaman")}>
+            {loadingMaster ? "Memuat…" : "Muat Master Data"}
+          </button>
           <button type="button" onClick={handleReset} style={tombol("biasa", "halaman")}>
             Reset Innanda (11)
           </button>
