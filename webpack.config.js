@@ -51,6 +51,7 @@ module.exports = (_env, argv) => ({
         "./history_viewer": "./src/external-pages/HistoryViewerPage.tsx",
         "./table_preset_builder": "./src/external-pages/TablePresetBuilderPage.tsx",
         "./template_setup": "./src/external-pages/TemplateSetupPage.tsx",
+        "./org_chart": "./src/external-pages/OrgChartPage.tsx",
       },
       shared: {
         react: { singleton: true, requiredVersion: false },
